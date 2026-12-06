@@ -21,6 +21,12 @@ Formato baseado em Keep a Changelog. Versionamento semântico.
   (trabalho complexo reduzido a simples), o que dá uma taxa de mais-valia
   igual, `s = W·ΣΠ/ΣW`; `rent` é igual nos dois casos. `Σ T = 0` e
   `Σ rent = 0` em cada país-ano (testado).
+- Notebook 15, *Value transfers and rent: a test of techno-feudalism*: a
+  decomposição no painel de 26 países ao nível das secções NACE, com as
+  duas formas de contar o trabalho, perguntando se a secção J (informação
+  e comunicação) obtém uma renda grande, crescente e persistente (Durand)
+  ou uma que a concorrência desgasta (Morozov). A este nível não é grande,
+  nem crescente, nem invulgarmente persistente.
 - `data/eurostat_eu_sectors.csv` ganha duas colunas opcionais, `hours` e
   `hours_employees` (horas trabalhadas pelo emprego total e pelos
   trabalhadores por conta de outrem, `NAMA_10_A64_E`, `THS_HW`), para a

@@ -20,6 +20,12 @@ Format based on Keep a Changelog. Semantic versioning.
   weights hours by relative wages (complex labour reduced to simple), which
   gives an equal rate of surplus value, `s = W·ΣΠ/ΣW`; `rent` is the same
   either way. `Σ T = 0` and `Σ rent = 0` in every country-year (tested).
+- Notebook 15, *Value transfers and rent: a test of techno-feudalism*:
+  the decomposition on the 26-country panel at the level of NACE sections,
+  with both ways of counting labour, asking whether section J (information
+  and communication) earns a rent that is large, rising and persistent
+  (Durand) or one that competition erodes (Morozov). At this level it is
+  neither large nor rising nor unusually persistent.
 - `data/eurostat_eu_sectors.csv` gains two optional columns, `hours` and
   `hours_employees` (hours worked by total employment and by employees,
   `NAMA_10_A64_E`, `THS_HW`), for the value-transfer decomposition. They
