@@ -8,7 +8,26 @@ Formato baseado em Keep a Changelog. Versionamento semântico.
 
 ## [Não publicado]
 
+### Adicionado
+- `data/eurostat_eu_sectors.csv` ganha duas colunas opcionais, `hours` e
+  `hours_employees` (horas trabalhadas pelo emprego total e pelos
+  trabalhadores por conta de outrem, `NAMA_10_A64_E`, `THS_HW`), para a
+  decomposição das transferências de valor. São publicadas para todas as
+  linhas. `data/build_eurostat_sectors.jl` aceita uma pasta de saída
+  opcional, para comparar uma reconstrução com o ficheiro versionado
+  antes de o substituir.
+
 ### Alterado
+- O extrato setorial do Eurostat é reconstruído com a edição de 6 de
+  dezembro de 2026. O Eurostat reviu os stocks de capital de Itália
+  (2010–2023), Hungria (2011–2023), Bélgica (2022–2024) e Países Baixos
+  (2024) e o investimento de Chipre e Letónia (2022–2023), e acrescenta
+  mais um ano para a Bélgica (2025), a Hungria e a Itália (2024). A
+  secção 5.8 do artigo e os notebooks 9–14 são regenerados; as
+  estimativas mudam só no último algarismo (p. ex. η 0,15 → 0,14, erro
+  padrão igual) e nenhuma conclusão muda. Os números citados no texto
+  dos notebooks, em `notebooks/README.md` e em `docs/LIMITATIONS.md` são
+  atualizados em conformidade.
 - `docs/LIMITATIONS.md` abre com uma tabela-resumo (estado e o que ainda
   está em aberto, por item), cada secção começa com um resumo curto do
   estado atual, e a secção 1 divide-se em subsecções por mecanismo.

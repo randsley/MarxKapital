@@ -846,13 +846,13 @@ racionamento.
   não é um `μ` constante no tempo. O notebook 11 estima a função de
   investimento do modelo com uma parte reinvestida que cai com a
   rentabilidade relativa, `σ_c·(r̄/rᵢ)^η`: `μ̂` é então positivo para
-  qualquer `η` (0,05 a 0,13), mas o painel não identifica `η`; o
+  qualquer `η` (0,04 a 0,12), mas o painel não identifica `η`; o
   investimento segue o excedente próprio a cerca de um décimo da parte
-  média, o que calibra `η` ≈ 1 e dá `μ̂` = 0,13 (erro 0,04). No modelo,
+  média, o que calibra `η` ≈ 1 e dá `μ̂` = 0,12 (erro 0,04). No modelo,
   `η` = 1 com esse `μ` deixa os setores pouco rentáveis acumular até a taxa
   de lucro chegar a zero. O notebook 13 estima a forma linear da parte
   reinvestida (abaixo) em todas as linhas, incluindo os anos de prejuízo:
-  `η̂` = 0,15 (erro 0,18; 0,09–0,45 nas variantes) e `μ̂` = 0,063 (erro
+  `η̂` = 0,14 (erro 0,18; 0,08–0,45 nas variantes) e `μ̂` = 0,063 (erro
   0,011), pelo que o excedente próprio conta mais do que a calibração do
   notebook 11 supunha. O capital não sai dos setores pouco rentáveis pelo
   investimento (o coeficiente de saída tem o sinal errado em todos os
@@ -906,7 +906,7 @@ racionamento.
   0,016) no crescimento da massa salarial e 0,024 (erro 0,009) no
   crescimento do emprego, 0,016–0,074 nas variantes. Na economia cruzada
   calibrada de Portugal (com as estimativas do notebook 13) a estabilidade
-  perde-se em `μ_v` ≈ 1,22, 33 vezes a estimativa, pelo que os ciclos
+  perde-se em `μ_v` ≈ 1,21, 33 vezes a estimativa, pelo que os ciclos
   ficam fora do intervalo empírico; na estimativa, o crescimento
   equilibrado é estável, com oscilações amortecidas de 18–19 anos. O `σ_v`
   dos dados, a parte da mais-valia gasta a contratar, é 0,005–0,012, muito

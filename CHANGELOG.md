@@ -8,7 +8,24 @@ Format based on Keep a Changelog. Semantic versioning.
 
 ## [Unreleased]
 
+### Added
+- `data/eurostat_eu_sectors.csv` gains two optional columns, `hours` and
+  `hours_employees` (hours worked by total employment and by employees,
+  `NAMA_10_A64_E`, `THS_HW`), for the value-transfer decomposition. They
+  are published for every row. `data/build_eurostat_sectors.jl` takes an
+  optional output folder, so a rebuild can be compared with the committed
+  file before it replaces it.
+
 ### Changed
+- The Eurostat sectoral extract is rebuilt from the 6 December 2026
+  vintage. Eurostat has revised capital stocks for Italy (2010–2023),
+  Hungary (2011–2023), Belgium (2022–2024) and the Netherlands (2024),
+  and investment for Cyprus and Latvia (2022–2023), and adds one more
+  year for Belgium (2025), Hungary and Italy (2024). Section 5.8 of the
+  paper and notebooks 9–14 are regenerated; the estimates move only in
+  their last digit (e.g. η 0.15 → 0.14, standard error unchanged), and
+  no conclusion changes. The numbers quoted in the notebooks' prose,
+  `notebooks/README.md` and `docs/LIMITATIONS.md` are updated to match.
 - `docs/LIMITATIONS.md` opens with a summary table (status and what is
   still open, per item), each section starts with a short summary of where
   things stand, and section 1 is split into subsections by mechanism.

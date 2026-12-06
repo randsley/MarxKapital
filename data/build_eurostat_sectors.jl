@@ -9,12 +9,13 @@
 #     julia --project=. data/build_eurostat_sectors.jl
 #
 # Needs network. Writes eurostat_eu_sectors.csv and
-# eurostat_eu_sectors_PROVENANCE.md next to this file. A country is kept
+# eurostat_eu_sectors_PROVENANCE.md next to this file, or into the folder
+# given as the first argument (to compare a rebuild with the committed file). A country is kept
 # only if every series is published for every section over a run of
 # consecutive years; otherwise it is dropped with a warning, and the
-# provenance file records why. The volume series (VOLUMES) are optional: they
-# don't decide which countries and years are kept, and a value Eurostat
-# doesn't publish is left empty.
+# provenance file records why. The volume and hours series (OPTIONAL) are
+# optional: they don't decide which countries and years are kept, and a value
+# Eurostat doesn't publish is left empty.
 # ============================================================================
 
 include(joinpath(@__DIR__, "..", "src", "MarxKapital.jl"))
@@ -36,11 +37,16 @@ const SERIES = [
     "employees"     => ("NAMA_10_A64_E",  "A.THS_PER..SAL_DC.$GEO",    "employees, domestic concept, thousand persons"),
 ]
 
-# Chain-linked volumes, for real flows (notebook 12). Optional columns.
-const VOLUMES = [
-    "GVA_volume"    => ("NAMA_10_A64",    "A.CLV15_MEUR..B1G.$GEO",       "gross value added, chain-linked volumes (2015), million euros"),
-    "GFCF_volume"   => ("NAMA_10_A64_P5", "A.CLV15_MEUR..N11G.P51G.$GEO", "gross fixed capital formation, all fixed assets, chain-linked volumes (2015), million euros"),
+# Optional columns: chain-linked volumes, for real flows (notebook 12), and
+# hours worked, for the value-transfer decomposition.
+const OPTIONAL = [
+    "GVA_volume"      => ("NAMA_10_A64",    "A.CLV15_MEUR..B1G.$GEO",       "gross value added, chain-linked volumes (2015), million euros"),
+    "GFCF_volume"     => ("NAMA_10_A64_P5", "A.CLV15_MEUR..N11G.P51G.$GEO", "gross fixed capital formation, all fixed assets, chain-linked volumes (2015), million euros"),
+    "hours"           => ("NAMA_10_A64_E",  "A.THS_HW..EMP_DC.$GEO",        "hours worked by total employment, domestic concept, thousand hours"),
+    "hours_employees" => ("NAMA_10_A64_E",  "A.THS_HW..SAL_DC.$GEO",        "hours worked by employees, domestic concept, thousand hours"),
 ]
+
+const OUT_DIR = isempty(ARGS) ? (@__DIR__) : ARGS[1]
 
 """Years in which every series is published for every section of `geo`, or a reason it is dropped."""
 function country_years(data, geo)
@@ -60,7 +66,7 @@ end
 
 function main()
     data = Dict{String, Dict{String, Dict{String, Dict{Int, Float64}}}}()
-    for (col, (flow, key, _)) in vcat(SERIES, VOLUMES)
+    for (col, (flow, key, _)) in vcat(SERIES, OPTIONAL)
         d = _fetch_eurostat_sections_by_geo(flow, key; readtimeout = 600)
         isempty(d) && error("$col ($flow): no data returned")
         data[col] = d
@@ -79,8 +85,8 @@ function main()
     end
     isempty(kept) && error("no country with complete data")
 
-    csv = joinpath(@__DIR__, "eurostat_eu_sectors.csv")
-    cols, vcols = first.(SERIES), first.(VOLUMES)
+    csv = joinpath(OUT_DIR, "eurostat_eu_sectors.csv")
+    cols, vcols = first.(SERIES), first.(OPTIONAL)
     names_by_code = Dict(PT_SECTORS)
     nmissing = Dict(c => 0 for c in vcols)
     optional(c, geo, s, y) = begin
@@ -97,7 +103,7 @@ function main()
         end
     end
 
-    prov = joinpath(@__DIR__, "eurostat_eu_sectors_PROVENANCE.md")
+    prov = joinpath(OUT_DIR, "eurostat_eu_sectors_PROVENANCE.md")
     open(prov, "w") do io
         print(io, """
         # Eurostat sectoral accounts of the EU countries: provenance
@@ -133,6 +139,11 @@ function main()
         optional columns: they don't decide which countries and years are
         kept, and a value Eurostat doesn't publish is left empty.
 
+        **Hours.** `hours` and `hours_employees` are hours worked by everyone
+        employed and by employees only, for the value-transfer decomposition
+        (direct labour time by sector, and imputing a wage to the
+        self-employed per hour). They are optional columns like the volumes.
+
         | country | years |
         |---|---|
         """)
@@ -150,10 +161,10 @@ function main()
         | column | dataflow | key | content |
         |---|---|---|---|
         """)
-        for (col, (flow, key, desc)) in vcat(SERIES, VOLUMES)
+        for (col, (flow, key, desc)) in vcat(SERIES, OPTIONAL)
             println(io, "| `$col` | `$flow` | `$(replace(key, GEO => "<geo>"))` | $desc |")
         end
-        println(io, "\nEmpty volume cells: ",
+        println(io, "\nEmpty optional cells: ",
                 join(("`$c` $(nmissing[c])" for c in vcols), ", "), ".")
     end
     @info "wrote" csv prov countries = length(kept) dropped = first.(dropped)

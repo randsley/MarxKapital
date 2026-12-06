@@ -833,13 +833,13 @@ rationing.
   `μ` constant over time is not what the data reject. Notebook 11 estimates
   the model's investment function with a reinvestment share that falls
   with relative profitability, `σ_c·(r̄/rᵢ)^η`: `μ̂` is then positive for
-  every `η` (0.05 to 0.13), but the panel does not identify `η`; investment
+  every `η` (0.04 to 0.12), but the panel does not identify `η`; investment
   follows own surplus at about a tenth of the average share, which
-  calibrates `η` ≈ 1 and gives `μ̂` = 0.13 (se 0.04). In the model, `η` = 1
+  calibrates `η` ≈ 1 and gives `μ̂` = 0.12 (se 0.04). In the model, `η` = 1
   with that `μ` lets unprofitable sectors accumulate until their profit
   rate reaches zero. Notebook 13 estimates the linear reinvestment form
-  (below) on every row, the loss years included: `η̂` = 0.15 (se 0.18;
-  0.09–0.45 across variants) and `μ̂` = 0.063 (se 0.011), so own surplus
+  (below) on every row, the loss years included: `η̂` = 0.14 (se 0.18;
+  0.08–0.45 across variants) and `μ̂` = 0.063 (se 0.011), so own surplus
   matters more than notebook 11's calibration assumed. Capital does not
   leave unprofitable sectors through investment (the exit coefficient has
   the wrong sign at every hurdle); instead gross investment has a floor
@@ -886,7 +886,7 @@ rationing.
   `estimate_variable_mobility`): 0.037 (se 0.016) on wage-bill growth and
   0.024 (se 0.009) on employment growth, 0.016–0.074 across variants. In
   Portugal's calibrated cross-dual economy (notebook 13's estimates)
-  stability is lost at `μ_v` ≈ 1.22, 33 times the estimate, so the cycles
+  stability is lost at `μ_v` ≈ 1.21, 33 times the estimate, so the cycles
   lie outside the empirical range; at the estimate, balanced growth is
   stable with damped oscillations of 18–19 years. The data's `σ_v`, the
   share of surplus spent on hiring, is 0.005–0.012, far below the

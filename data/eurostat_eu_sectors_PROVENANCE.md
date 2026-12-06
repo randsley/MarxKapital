@@ -1,7 +1,7 @@
 # Eurostat sectoral accounts of the EU countries: provenance
 
 > Source: Eurostat, national accounts (ESA 2010) by industry, extracted
-> 2026-11-12 from the SDMX dissemination API.
+> 2026-12-06 from the SDMX dissemination API.
 
 Eurostat data are reusable under the Commission's reuse policy
 (Decision 2011/833/EU) and licensed CC BY 4.0: credit the source and
@@ -31,10 +31,15 @@ across sections, so use them only in ratios within a section. They are
 optional columns: they don't decide which countries and years are
 kept, and a value Eurostat doesn't publish is left empty.
 
+**Hours.** `hours` and `hours_employees` are hours worked by everyone
+employed and by employees only, for the value-transfer decomposition
+(direct labour time by sector, and imputing a wage to the
+self-employed per hour). They are optional columns like the volumes.
+
 | country | years |
 |---|---|
 | AT | 1995–2025 |
-| BE | 1995–2024 |
+| BE | 1995–2025 |
 | BG | 2000–2022 |
 | CY | 1995–2023 |
 | CZ | 1995–2025 |
@@ -46,9 +51,9 @@ kept, and a value Eurostat doesn't publish is left empty.
 | FI | 1981–2025 |
 | FR | 1978–2025 |
 | HR | 1995–2023 |
-| HU | 1995–2023 |
+| HU | 1995–2024 |
 | IE | 1995–2024 |
-| IT | 1995–2023 |
+| IT | 1995–2024 |
 | LT | 1995–2023 |
 | LU | 1995–2023 |
 | LV | 1995–2023 |
@@ -71,5 +76,7 @@ kept, and a value Eurostat doesn't publish is left empty.
 | `employees` | `NAMA_10_A64_E` | `A.THS_PER..SAL_DC.<geo>` | employees, domestic concept, thousand persons |
 | `GVA_volume` | `NAMA_10_A64` | `A.CLV15_MEUR..B1G.<geo>` | gross value added, chain-linked volumes (2015), million euros |
 | `GFCF_volume` | `NAMA_10_A64_P5` | `A.CLV15_MEUR..N11G.P51G.<geo>` | gross fixed capital formation, all fixed assets, chain-linked volumes (2015), million euros |
+| `hours` | `NAMA_10_A64_E` | `A.THS_HW..EMP_DC.<geo>` | hours worked by total employment, domestic concept, thousand hours |
+| `hours_employees` | `NAMA_10_A64_E` | `A.THS_HW..SAL_DC.<geo>` | hours worked by employees, domestic concept, thousand hours |
 
-Empty volume cells: `GVA_volume` 0, `GFCF_volume` 0.
+Empty optional cells: `GVA_volume` 0, `GFCF_volume` 0, `hours` 0, `hours_employees` 0.
