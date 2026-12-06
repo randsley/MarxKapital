@@ -9,6 +9,15 @@ Formato baseado em Keep a Changelog. Versionamento semântico.
 ## [Não publicado]
 
 ### Adicionado
+- `compute_value_transfers` e `check_value_transfers`
+  (`src/value_transfers.jl`): por país, setor e ano, a mais-valia
+  produzida (`s = μL − W`, com a MELT da Nova Interpretação
+  `μ = ΣVA/ΣL` e as horas trabalhadas diretas) face ao lucro apropriado,
+  a transferência `T = Π − s` e a sua divisão na parte explicada pela
+  intensidade de capital (`P_transfer = r̄B − s`) e no resíduo
+  `rent = Π − r̄B`. Lucro líquido ou bruto, capital `K` ou `K + V`, e os
+  trabalhadores por conta própria excluídos ou imputados por pessoa ou por
+  hora. `Σ T = 0` e `Σ rent = 0` em cada país-ano (testado).
 - `data/eurostat_eu_sectors.csv` ganha duas colunas opcionais, `hours` e
   `hours_employees` (horas trabalhadas pelo emprego total e pelos
   trabalhadores por conta de outrem, `NAMA_10_A64_E`, `THS_HW`), para a

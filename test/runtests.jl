@@ -878,6 +878,77 @@ include(joinpath(@__DIR__, "..", "src", "MarxKapital.jl"))
         @test_throws ArgumentError estimate_persistence(rows[1:3, :], :gap)
     end
 
+    @testset "Value transfers" begin
+        # three sectors by hand, one country, net profit, capital = K of the year before
+        hand = DataFrame(section = ["A", "B", "C", "A", "B", "C"], year = [2000, 2000, 2000, 2001, 2001, 2001],
+                         GVA = [1.0, 1, 1, 100, 50, 150], compensation = [0.5, 0.5, 0.5, 40, 30, 50],
+                         CFC = [0.1, 0.1, 0.1, 10, 5, 15], capital_stock = [200.0, 50, 750, 1, 1, 1],
+                         hours = [1.0, 1, 1, 10, 10, 20])
+        H = compute_value_transfers(hand; sections = ["A", "B", "C"])
+        @test nrow(H) == 3 && all(H.year .== 2001) && all(H.geo .== "")
+        @test H.profit ≈ [50, 15, 85] && H.VA ≈ [90, 45, 135]
+        @test all(H.melt .≈ 270 / 40)                        # μ = ΣVA/ΣL
+        @test H.s ≈ [27.5, 37.5, 85]
+        @test H.T ≈ [22.5, -22.5, 0] atol = 1e-12
+        @test all(H.rbar .≈ 0.15) && H.profit_star ≈ [30, 7.5, 112.5]
+        @test H.rent ≈ [20, 7.5, -27.5] && H.P_transfer ≈ [2.5, -30, 27.5]
+        @test H.rent_K ≈ [10, 15, -27.5 / 7.5] && H.rent_total ≈ H.rent ./ 150
+        @test H.rent_share ≈ H.rent ./ H.profit
+        # gross profit and the K + V base, by hand
+        Hg = compute_value_transfers(hand; sections = ["A", "B", "C"], profit = :gross, capital = :KV)
+        @test Hg.profit ≈ [60, 20, 100] && all(Hg.melt .≈ 300 / 40)
+        @test all(Hg.rbar .≈ 180 / 1120) && Hg.profit_star ≈ (180 / 1120) .* [240, 80, 800]
+
+        # the identities on a random two-country extract, under every option
+        rng = MersenneTwister(41)
+        secs, yrs = ["A", "C", "J", "K"], 2000:2004
+        raw = DataFrame(geo = String[], section = String[], year = Int[], GVA = Float64[],
+                        compensation = Float64[], CFC = Float64[], capital_stock = Float64[],
+                        employment = Float64[], employees = Float64[], hours = Float64[],
+                        hours_employees = Float64[])
+        for g in ("AA", "BB"), s in secs, y in yrs
+            K = 100 + 50rand(rng); emp = 10 + rand(rng)
+            push!(raw, (g, s, y, 20 + 5rand(rng), 8 + 2rand(rng), 0.05K, K, emp + 2rand(rng), emp,
+                        1.6emp + 4rand(rng), 1.6emp))
+        end
+        for pr in (:net, :gross), cap in (:K, :KV), se in (:excluded, :imputed, :imputed_hours)
+            P = compute_value_transfers(raw; sections = secs, profit = pr, capital = cap, self_employed = se)
+            @test nrow(P) == 2 * length(secs) * (length(yrs) - 1)
+            c = check_value_transfers(P)
+            @test c.T < 1e-12 && c.rent < 1e-12 && c.split < 1e-12
+        end
+        P = compute_value_transfers(raw; sections = secs)
+        @test !(compute_value_transfers(raw; sections = secs, self_employed = :imputed_hours).W ≈ P.W)
+        @test compute_value_transfers(raw; sections = secs, countries = ["BB"]).rent ≈ P[P.geo .== "BB", :rent]
+        P1 = compute_value_transfers(select(raw[raw.geo .== "AA", :], Not(:geo)); sections = secs)
+        @test P1.T ≈ P[P.geo .== "AA", :T]
+
+        # equal profit rates on capital ⇒ no rent; equal VA/L and W/L ⇒ no transfer
+        eq = copy(raw[raw.geo .== "AA", :]); select!(eq, Not(:geo))
+        for i in 1:nrow(eq)
+            prev = eq[(eq.section .== eq.section[i]) .& (eq.year .== eq.year[i] - 1), :capital_stock]
+            Kp = isempty(prev) ? 100.0 : prev[1]
+            eq.compensation[i] = 10.0; eq.CFC[i] = 0.0; eq.GVA[i] = 10.0 + 0.2Kp
+        end
+        @test maximum(abs, compute_value_transfers(eq; sections = secs).rent) < 1e-10
+        eq.GVA .= 3.0 .* eq.hours; eq.compensation .= 1.0 .* eq.hours; eq.CFC .= 0.1 .* eq.hours
+        @test maximum(abs, compute_value_transfers(eq; sections = secs).T) < 1e-10
+
+        @test_throws ArgumentError compute_value_transfers(raw; sections = secs, profit = :other)
+        @test_throws ArgumentError compute_value_transfers(raw; sections = secs, capital = :other)
+        @test_throws ArgumentError compute_value_transfers(raw; sections = secs, self_employed = :other)
+        @test_throws ArgumentError compute_value_transfers(select(raw, Not(:hours)); sections = secs)
+        @test_throws ArgumentError compute_value_transfers(select(raw, Not(:hours_employees)); sections = secs,
+                                                           self_employed = :imputed_hours)
+        @test_throws ArgumentError compute_value_transfers(select(raw, Not(:geo)); sections = secs,
+                                                           countries = ["AA"])
+        gap = allowmissing(raw); gap[5, :hours] = missing
+        @test_throws ErrorException compute_value_transfers(gap; sections = secs)
+        @test_throws ErrorException compute_value_transfers(raw[raw.year .!= 2002, :]; sections = secs)
+        @test_throws ErrorException compute_value_transfers(raw[.!((raw.section .== "J") .& (raw.year .== 2003)), :];
+                                                            sections = secs)
+    end
+
     @testset "Wage-profit frontier" begin
         A = create_technical_matrix(6, seed = 5)
         l = fill(0.4, 6) .+ 0.1 .* (1:6) ./ 6

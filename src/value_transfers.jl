@@ -1,0 +1,161 @@
+# ============================================================================
+# Value transfers between sectors: surplus value produced against profit
+# appropriated.
+#
+# With the New Interpretation's monetary expression of labor time (MELT),
+# `μ = ΣVA / ΣL` over the sectors chosen, a sector whose workers put in `L`
+# hours produces value added `μ·L` and surplus value `s = μ·L − W`. It
+# appropriates profit `Π = VA − W`. The difference is the transfer
+#
+#     T = Π − s,                        Σ T = 0 in every country-year,
+#
+# split against the profit the sector would earn at the average rate of
+# profit, `Π* = r̄·K` with `r̄ = ΣΠ/ΣK`:
+#
+#     P_transfer = Π* − s   (explained by capital intensity: prices of
+#                            production redistribute surplus value toward
+#                            capital-intensive sectors)
+#     rent       = Π − Π*   (the residual: profit above or below the average
+#                            rate on the sector's capital), Σ rent = 0.
+#
+# `T = P_transfer + rent`. A sector that captures value produced elsewhere,
+# beyond what its capital intensity explains, has a positive and persistent
+# `rent`. Labor is direct hours worked (not vertically integrated labor
+# values), so the sums hold with any input-output structure.
+# ============================================================================
+
+"""
+    compute_value_transfers(raw; sections, countries = nothing, profit = :net,
+                            capital = :K, self_employed = :excluded)
+
+The value-transfer decomposition per country, sector and year, from a
+sectoral extract with columns `section, year, GVA, compensation, CFC,
+capital_stock, hours` (plus `geo` for several countries, `employment,
+employees` for `self_employed = :imputed` and `hours_employees` for
+`:imputed_hours`), as in `data/eurostat_eu_sectors.csv`. Without a `geo`
+column the extract is one country (`geo = ""` in the result).
+
+Within each country-year, over the `sections` chosen (e.g. the market
+sectors, `setdiff(NACE_SECTIONS, NON_MARKET_SECTIONS)`):
+
+- wages `W` = compensation of employees; `self_employed = :imputed` counts
+  each self-employed worker at the average employee's compensation of the
+  section (`W·employment/employees`), `:imputed_hours` per hour worked
+  (`W·hours/hours_employees`);
+- profit `Π = GVA − W − CFC` (`profit = :net`) or `GVA − W` (`:gross`), and
+  value added `VA = W + Π` (net or gross to match);
+- the MELT `μ = ΣVA/ΣL`, with `L` = hours worked by everyone employed;
+- surplus value produced `s = μL − W` and the transfer `T = Π − s`;
+- the average rate of profit `r̄ = ΣΠ/ΣB` on the capital base `B` = the
+  net capital stock at the end of the year before (`capital = :K`) or that
+  plus wages (`capital = :KV`, the `r = S/(K + V)` of the mobility panel);
+- profit at the average rate `Π* = r̄·B`, the capital-intensity transfer
+  `P_transfer = Π* − s` and the residual `rent = Π − Π*`.
+
+Returns a long DataFrame, one row per country, section and year from the
+second year of each country on: `geo, section, year, L, W, VA, profit, K`
+(the lagged stock), `melt, s, T, rbar, profit_star, P_transfer, rent`, and
+the normalizations `rent_share = rent/Π`, `rent_K = 100·rent/K` (% of
+capital) and `rent_total = rent/ΣΠ`. Flows in million euros and hours in
+thousands, as in the extract. Errors if a section, a year inside a
+country's range, or a value needed is missing. `check_value_transfers`
+checks the two adding-up identities.
+"""
+function compute_value_transfers(raw::AbstractDataFrame; sections, countries = nothing,
+                                 profit::Symbol = :net, capital::Symbol = :K,
+                                 self_employed::Symbol = :excluded)
+    _check_self_employed(self_employed; hours_ok = true)
+    profit in (:net, :gross) || throw(ArgumentError("profit must be :net or :gross, got :$profit"))
+    capital in (:K, :KV) || throw(ArgumentError("capital must be :K or :KV, got :$capital"))
+    secs = String.(collect(sections))
+    isempty(secs) && throw(ArgumentError("no sections"))
+    needed = [:GVA, :compensation, :CFC, :capital_stock, :hours]
+    self_employed == :imputed && append!(needed, [:employment, :employees])
+    self_employed == :imputed_hours && push!(needed, :hours_employees)
+    for c in needed
+        string(c) in names(raw) || throw(ArgumentError("the extract has no column $c"))
+    end
+    has_geo = "geo" in names(raw)
+    geos = has_geo ? (countries === nothing ? sort(unique(String.(raw.geo))) : String.(collect(countries))) :
+                     (countries === nothing ? [""] :
+                      throw(ArgumentError("countries given but the extract has no geo column")))
+
+    out = DataFrame(geo = String[], section = String[], year = Int[], L = Float64[], W = Float64[],
+                    VA = Float64[], profit = Float64[], K = Float64[], melt = Float64[], s = Float64[],
+                    T = Float64[], rbar = Float64[], profit_star = Float64[], P_transfer = Float64[],
+                    rent = Float64[], rent_share = Float64[], rent_K = Float64[], rent_total = Float64[])
+    for g in geos
+        d = has_geo ? raw[String.(raw.geo) .== g, :] : raw
+        nrow(d) == 0 && throw(ArgumentError("no rows for country $g"))
+        years = sort(unique(Int.(d.year)))
+        years == first(years):last(years) ||
+            error("$g: years missing inside $(first(years))–$(last(years))")
+        length(years) >= 2 || error("$g: at least 2 years are needed, got $(length(years))")
+        row = Dict((String(r.section), Int(r.year)) => i for (i, r) in enumerate(eachrow(d)))
+        for s in secs, y in years
+            haskey(row, (s, y)) || error("$g: no data for section $s in $y")
+        end
+        function grid(col)
+            v = [d[row[(s, y)], col] for s in secs, y in years]
+            k = findfirst(ismissing, v)
+            k === nothing || error("$g: no $col for section $(secs[k[1]]) in $(years[k[2]])")
+            return Float64.(v)
+        end
+
+        W = grid(:compensation)
+        if self_employed != :excluded
+            all_, emp = self_employed == :imputed ? (grid(:employment), grid(:employees)) :
+                                                    (grid(:hours), grid(:hours_employees))
+            ratio = _self_employed_ratio.(all_, emp)
+            k = findfirst(isnan, ratio)
+            k === nothing || error("$g: self_employed=:$self_employed needs employment ≥ employees > 0 " *
+                                   "(section $(secs[k[1]]), $(years[k[2]]))")
+            W = W .* ratio
+        end
+        Π = grid(:GVA) .- W
+        profit == :net && (Π = Π .- grid(:CFC))
+        VA = W .+ Π
+        L = grid(:hours)
+        any(L .<= 0) && error("$g: hours worked must be positive")
+        Kst = grid(:capital_stock)
+
+        t = 2:length(years)
+        K = Kst[:, t .- 1]
+        B = capital == :K ? K : K .+ W[:, t]
+        Πt, Wt, Lt, VAt = Π[:, t], W[:, t], L[:, t], VA[:, t]
+        melt = vec(sum(VAt; dims = 1) ./ sum(Lt; dims = 1))
+        s = melt' .* Lt .- Wt
+        T = Πt .- s
+        ΣΠ = vec(sum(Πt; dims = 1))
+        r̄ = ΣΠ ./ vec(sum(B; dims = 1))
+        Πstar = r̄' .* B
+        rent = Πt .- Πstar
+        for (j, yr) in enumerate(years[t]), (i, sec) in enumerate(secs)
+            push!(out, (g, sec, yr, Lt[i, j], Wt[i, j], VAt[i, j], Πt[i, j], K[i, j], melt[j], s[i, j],
+                        T[i, j], r̄[j], Πstar[i, j], Πstar[i, j] - s[i, j], rent[i, j],
+                        rent[i, j] / Πt[i, j], 100 * rent[i, j] / K[i, j], rent[i, j] / ΣΠ[j]))
+        end
+    end
+    return out
+end
+
+"""
+    check_value_transfers(P)
+
+The adding-up identities of `compute_value_transfers` in every country-year
+of the panel `P`: `Σ T = 0`, `Σ rent = 0` and `T = P_transfer + rent` row
+by row, each relative to the country-year's total absolute profit (a
+sector's own profit can be near zero). Returns `(T, rent, split)`, the
+largest relative deviation of each; all three are of the order of rounding
+error when the panel is consistent.
+"""
+function check_value_transfers(P::AbstractDataFrame)
+    devT, devR, devS = 0.0, 0.0, 0.0
+    for d in groupby(P, [:geo, :year])
+        scale = sum(abs, d.profit)
+        devT = max(devT, abs(sum(d.T)) / scale)
+        devR = max(devR, abs(sum(d.rent)) / scale)
+        devS = max(devS, maximum(abs.(d.T .- d.P_transfer .- d.rent)) / scale)
+    end
+    return (T = devT, rent = devR, split = devS)
+end
