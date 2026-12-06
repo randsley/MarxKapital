@@ -17,7 +17,10 @@ Formato baseado em Keep a Changelog. Versionamento semântico.
   intensidade de capital (`P_transfer = r̄B − s`) e no resíduo
   `rent = Π − r̄B`. Lucro líquido ou bruto, capital `K` ou `K + V`, e os
   trabalhadores por conta própria excluídos ou imputados por pessoa ou por
-  hora. `Σ T = 0` e `Σ rent = 0` em cada país-ano (testado).
+  hora. `labor = :wage_weighted` pondera as horas pelos salários relativos
+  (trabalho complexo reduzido a simples), o que dá uma taxa de mais-valia
+  igual, `s = W·ΣΠ/ΣW`; `rent` é igual nos dois casos. `Σ T = 0` e
+  `Σ rent = 0` em cada país-ano (testado).
 - `data/eurostat_eu_sectors.csv` ganha duas colunas opcionais, `hours` e
   `hours_employees` (horas trabalhadas pelo emprego total e pelos
   trabalhadores por conta de outrem, `NAMA_10_A64_E`, `THS_HW`), para a

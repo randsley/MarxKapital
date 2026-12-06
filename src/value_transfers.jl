@@ -22,11 +22,17 @@
 # beyond what its capital intensity explains, has a positive and persistent
 # `rent`. Labor is direct hours worked (not vertically integrated labor
 # values), so the sums hold with any input-output structure.
+#
+# Hours can count the same in every sector (`labor = :hours`) or be weighted
+# by the sector's wage per hour relative to the average (`:wage_weighted`,
+# complex labor reduced to simple labor by relative wages). The second gives
+# `s = e·W` with one rate of surplus value `e = ΣΠ/ΣW`, so it attributes no
+# transfer to wage differences; `rent` is the same under both.
 # ============================================================================
 
 """
     compute_value_transfers(raw; sections, countries = nothing, profit = :net,
-                            capital = :K, self_employed = :excluded)
+                            capital = :K, self_employed = :excluded, labor = :hours)
 
 The value-transfer decomposition per country, sector and year, from a
 sectoral extract with columns `section, year, GVA, compensation, CFC,
@@ -44,7 +50,10 @@ sectors, `setdiff(NACE_SECTIONS, NON_MARKET_SECTIONS)`):
   (`W·hours/hours_employees`);
 - profit `Π = GVA − W − CFC` (`profit = :net`) or `GVA − W` (`:gross`), and
   value added `VA = W + Π` (net or gross to match);
-- the MELT `μ = ΣVA/ΣL`, with `L` = hours worked by everyone employed;
+- the MELT `μ = ΣVA/ΣL`, with `L` = hours worked by everyone employed
+  (`labor = :hours`), or those hours weighted by the sector's wage per hour
+  relative to the average, `L·(W/L)/(ΣW/ΣL)` (`labor = :wage_weighted`),
+  which gives `s = W·ΣΠ/ΣW`, an equal rate of surplus value everywhere;
 - surplus value produced `s = μL − W` and the transfer `T = Π − s`;
 - the average rate of profit `r̄ = ΣΠ/ΣB` on the capital base `B` = the
   net capital stock at the end of the year before (`capital = :K`) or that
@@ -63,8 +72,10 @@ checks the two adding-up identities.
 """
 function compute_value_transfers(raw::AbstractDataFrame; sections, countries = nothing,
                                  profit::Symbol = :net, capital::Symbol = :K,
-                                 self_employed::Symbol = :excluded)
+                                 self_employed::Symbol = :excluded, labor::Symbol = :hours)
     _check_self_employed(self_employed; hours_ok = true)
+    labor in (:hours, :wage_weighted) ||
+        throw(ArgumentError("labor must be :hours or :wage_weighted, got :$labor"))
     profit in (:net, :gross) || throw(ArgumentError("profit must be :net or :gross, got :$profit"))
     capital in (:K, :KV) || throw(ArgumentError("capital must be :K or :KV, got :$capital"))
     secs = String.(collect(sections))
@@ -123,6 +134,9 @@ function compute_value_transfers(raw::AbstractDataFrame; sections, countries = n
         K = Kst[:, t .- 1]
         B = capital == :K ? K : K .+ W[:, t]
         Πt, Wt, Lt, VAt = Π[:, t], W[:, t], L[:, t], VA[:, t]
+        if labor == :wage_weighted                # L·(W/L)/w̄ = W/w̄, w̄ = ΣW/ΣL
+            Lt = Wt ./ (sum(Wt; dims = 1) ./ sum(Lt; dims = 1))
+        end
         melt = vec(sum(VAt; dims = 1) ./ sum(Lt; dims = 1))
         s = melt' .* Lt .- Wt
         T = Πt .- s

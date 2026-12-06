@@ -899,6 +899,10 @@ include(joinpath(@__DIR__, "..", "src", "MarxKapital.jl"))
         @test Hg.profit ≈ [60, 20, 100] && all(Hg.melt .≈ 300 / 40)
         @test all(Hg.rbar .≈ 180 / 1120) && Hg.profit_star ≈ (180 / 1120) .* [240, 80, 800]
 
+        # wage-weighted hours: an equal rate of surplus value, s = W·ΣΠ/ΣW; rent unchanged
+        Hw = compute_value_transfers(hand; sections = ["A", "B", "C"], labor = :wage_weighted)
+        @test Hw.s ≈ [40, 30, 50] .* (150 / 120) && Hw.rent ≈ H.rent && all(Hw.melt .≈ 270 / 40)
+        @test sum(Hw.L) ≈ sum(H.L)
         # the identities on a random two-country extract, under every option
         rng = MersenneTwister(41)
         secs, yrs = ["A", "C", "J", "K"], 2000:2004
@@ -911,8 +915,10 @@ include(joinpath(@__DIR__, "..", "src", "MarxKapital.jl"))
             push!(raw, (g, s, y, 20 + 5rand(rng), 8 + 2rand(rng), 0.05K, K, emp + 2rand(rng), emp,
                         1.6emp + 4rand(rng), 1.6emp))
         end
-        for pr in (:net, :gross), cap in (:K, :KV), se in (:excluded, :imputed, :imputed_hours)
-            P = compute_value_transfers(raw; sections = secs, profit = pr, capital = cap, self_employed = se)
+        for pr in (:net, :gross), cap in (:K, :KV), se in (:excluded, :imputed, :imputed_hours),
+            lab in (:hours, :wage_weighted)
+            P = compute_value_transfers(raw; sections = secs, profit = pr, capital = cap, self_employed = se,
+                                        labor = lab)
             @test nrow(P) == 2 * length(secs) * (length(yrs) - 1)
             c = check_value_transfers(P)
             @test c.T < 1e-12 && c.rent < 1e-12 && c.split < 1e-12
@@ -936,6 +942,7 @@ include(joinpath(@__DIR__, "..", "src", "MarxKapital.jl"))
 
         @test_throws ArgumentError compute_value_transfers(raw; sections = secs, profit = :other)
         @test_throws ArgumentError compute_value_transfers(raw; sections = secs, capital = :other)
+        @test_throws ArgumentError compute_value_transfers(raw; sections = secs, labor = :other)
         @test_throws ArgumentError compute_value_transfers(raw; sections = secs, self_employed = :other)
         @test_throws ArgumentError compute_value_transfers(select(raw, Not(:hours)); sections = secs)
         @test_throws ArgumentError compute_value_transfers(select(raw, Not(:hours_employees)); sections = secs,

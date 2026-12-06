@@ -16,8 +16,10 @@ Format based on Keep a Changelog. Semantic versioning.
   transfer `T = Π − s`, and its split into the part explained by capital
   intensity (`P_transfer = r̄B − s`) and the residual `rent = Π − r̄B`.
   Net or gross profit, capital `K` or `K + V`, and the self-employed
-  excluded or imputed per person or per hour. `Σ T = 0` and `Σ rent = 0`
-  in every country-year (tested).
+  excluded or imputed per person or per hour. `labor = :wage_weighted`
+  weights hours by relative wages (complex labour reduced to simple), which
+  gives an equal rate of surplus value, `s = W·ΣΠ/ΣW`; `rent` is the same
+  either way. `Σ T = 0` and `Σ rent = 0` in every country-year (tested).
 - `data/eurostat_eu_sectors.csv` gains two optional columns, `hours` and
   `hours_employees` (hours worked by total employment and by employees,
   `NAMA_10_A64_E`, `THS_HW`), for the value-transfer decomposition. They
