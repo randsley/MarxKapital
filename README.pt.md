@@ -82,7 +82,7 @@ antigo com o novo.*
 [`notebooks/`](notebooks/README.md) tem exemplos resolvidos, em inglês, que
 correm offline:
 
-- quinze notebooks Jupyter, gravados com as saídas para se lerem no GitHub:
+- dezasseis notebooks Jupyter, gravados com as saídas para se lerem no GitHub:
   fundamentos da acumulação, valores e preços, calibração e choques
   salariais, setores acoplados e diferenciação automática, valorização
   TSSI, crescimento equilibrado, ciclos e caos, taxas de lucro na UE27 a
@@ -94,7 +94,7 @@ correm offline:
   de lucro incremental de Shaikh, o piso do investimento e a parte
   reinvestida a preços de mercado, e a mobilidade do capital variável e a
   acumulação a custo histórico (TSSI), e as transferências de valor entre
-  setores como teste do tecnofeudalismo;
+  setores e ramos como teste do tecnofeudalismo;
 - três notebooks Pluto interativos, com sliders: a fronteira
   salário-lucro, a acumulação com acoplamento e choques salariais, e os
   ciclos de acumulação no modelo cruzado.
@@ -310,7 +310,7 @@ marxkapital/
 │   └── notebooks.jl        # teste de fumo: corre todos os notebooks offline
 ├── examples/demo.jl
 ├── notebooks/              # exemplos resolvidos (ver notebooks/README.md)
-│   ├── jupyter/            # quinze notebooks narrativos, com saídas
+│   ├── jupyter/            # dezasseis notebooks narrativos, com saídas
 │   └── pluto/              # três notebooks interativos
 ├── docs/LIMITATIONS.md     # leitura obrigatória (+ .pt.md em português)
 ├── docs/NATIONAL_ACCOUNTS.md  # contas nacionais → C, V, S (+ .pt.md)

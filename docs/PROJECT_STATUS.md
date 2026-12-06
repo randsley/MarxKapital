@@ -55,23 +55,23 @@ parameters are estimated on the EU sectoral accounts.
   GDP-deflated, current cost, the reference); the self-employed imputed;
   the Commission's forecast years dropped.
 - **Static extracts, offline:** `data/ameco_eu27.csv` (notebooks 7–8, paper
-  Section 6.1) and `data/eurostat_eu_sectors.csv` (notebooks 9–15, paper
+  Section 6.1) and `data/eurostat_eu_sectors.csv` (notebooks 9–16, paper
   Section 5.8), each rebuilt by its script in `data/`.
 - **Defaults:** synthetic data and fixed sector weights, so that the tests
   run offline.
 
 ## Notebooks
 
-Fifteen Jupyter notebooks, committed executed (`notebooks/jupyter/`):
+Sixteen Jupyter notebooks, committed executed (`notebooks/jupyter/`):
 
 1–6, the model: accumulation, values and prices, calibration and shocks,
 coupled sectors and automatic differentiation, TSSI valuation, growth,
 cycles and chaos. 7–8, the EU from AMECO: profit rates across the EU27 and
-capital mobility between countries. 9–15, the EU sectoral panel: sectoral
+capital mobility between countries. 9–16, the EU sectoral panel: sectoral
 mobility in Portugal and the EU, reinvestment, incremental rates of profit,
 the investment floor with market prices, the mobility of variable
-capital with TSSI-driven dynamics, and value transfers between sectors as a
-test of techno-feudalism.
+capital with TSSI-driven dynamics, and value transfers between sectors and
+industries as a test of techno-feudalism.
 
 Three Pluto notebooks (`notebooks/pluto/`) explore accumulation, cycles
 and the wage-profit frontier interactively.

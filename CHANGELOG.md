@@ -20,6 +20,13 @@ Format based on Keep a Changelog. Semantic versioning.
   weights hours by relative wages (complex labour reduced to simple), which
   gives an equal rate of surplus value, `s = W·ΣΠ/ΣW`; `rent` is the same
   either way. `Σ T = 0` and `Σ rent = 0` in every country-year (tested).
+- Notebook 16, *Rent at the industry level*: notebook 15's tests with
+  section J split into J58-J60, J61 and J62_J63 for the 16 countries with
+  capital stocks at that level. IT and information services earn a
+  sizeable rent on capital (median 12%), telecommunications less than the
+  average; imputing a wage to the self-employed cuts the median to 3%, the
+  rent has been falling since about 2000, and it is no more persistent
+  than other industries'.
 - `data/eurostat_eu_a64.csv` (`data/build_eurostat_a64.jl`): the A64
   industries inside sections J and C that the value-transfer test needs
   (J58-J60, J61, J62_J63, C20), for the 26 countries of the section

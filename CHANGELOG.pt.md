@@ -21,6 +21,13 @@ Formato baseado em Keep a Changelog. Versionamento semântico.
   (trabalho complexo reduzido a simples), o que dá uma taxa de mais-valia
   igual, `s = W·ΣΠ/ΣW`; `rent` é igual nos dois casos. `Σ T = 0` e
   `Σ rent = 0` em cada país-ano (testado).
+- Notebook 16, *Rent at the industry level*: os testes do notebook 15 com
+  a secção J dividida em J58-J60, J61 e J62_J63, para os 16 países com
+  stocks de capital a esse nível. As atividades de informática e serviços
+  de informação obtêm uma renda considerável sobre o capital (mediana de
+  12%), as telecomunicações menos do que a média; imputar um salário aos
+  trabalhadores por conta própria reduz a mediana para 3%, a renda cai
+  desde cerca de 2000 e não é mais persistente do que a de outros ramos.
 - `data/eurostat_eu_a64.csv` (`data/build_eurostat_a64.jl`): os ramos A64
   das secções J e C de que o teste das transferências de valor precisa
   (J58-J60, J61, J62_J63, C20), para os 26 países do extrato por secções,

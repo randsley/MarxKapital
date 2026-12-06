@@ -84,7 +84,7 @@ one.*
 [`notebooks/`](notebooks/README.md) has worked examples, in English, that
 run offline:
 
-- fifteen Jupyter notebooks, committed with their outputs so they can be read on
+- sixteen Jupyter notebooks, committed with their outputs so they can be read on
   GitHub: accumulation basics, values and prices, calibration and wage
   shocks, coupled sectors and automatic differentiation, TSSI valuation,
   balanced growth, cycles and chaos, profit rates across the EU27 from
@@ -95,7 +95,7 @@ run offline:
   function on the same panel, Shaikh's incremental rate of profit, the
   floor on investment and reinvestment at market prices, and the mobility
   of variable capital and accumulation at historical cost (TSSI), and value
-  transfers between sectors as a test of techno-feudalism;
+  transfers between sectors and industries as a test of techno-feudalism;
 - three interactive Pluto notebooks with sliders: the wage–profit frontier,
   accumulation with coupling and wage shocks, and accumulation cycles in
   the cross-dual model.
@@ -313,7 +313,7 @@ marxkapital/
 │   └── notebooks.jl        # smoke test: runs every notebook offline
 ├── examples/demo.jl
 ├── notebooks/              # worked examples (see notebooks/README.md)
-│   ├── jupyter/            # fifteen narrative notebooks, with outputs
+│   ├── jupyter/            # sixteen narrative notebooks, with outputs
 │   └── pluto/              # three interactive notebooks
 ├── docs/LIMITATIONS.md     # required reading (+ .pt.md in Portuguese)
 ├── docs/NATIONAL_ACCOUNTS.md  # national accounts → C, V, S (+ .pt.md)
