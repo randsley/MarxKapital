@@ -987,6 +987,56 @@ include(joinpath(@__DIR__, "..", "src", "MarxKapital.jl"))
         @test_throws ArgumentError split_sections(sec, a64; require = [:employment])
     end
 
+    @testset "Persistence: groups, jackknife, bootstrap" begin
+        @test half_life(0.5) ≈ 1 && half_life(0.25) ≈ 0.5
+        @test half_life(1.0) == Inf && half_life(-0.2) == 0.0
+        rng = MersenneTwister(53)
+        """AR(1) panel: countries × sectors, ρ by sector group, unit effects."""
+        function ar_panel(rng, ncountry, sectors, ρ_of, T)
+            local P = DataFrame(geo = String[], section = String[], year = Int[], gap = Float64[], grp = String[])
+            for c in 1:ncountry, s in sectors
+                ρ, a = ρ_of(s), 2randn(rng)
+                z = a / (1 - ρ)
+                for t in 1:T
+                    z = a + ρ * z + randn(rng)
+                    push!(P, ("C$c", s, 2000 + t, z, ρ < 0.5 ? "a" : "b"))
+                end
+            end
+            return P
+        end
+        ρ_of(s) = s in ("S1", "S2") ? 0.3 : 0.7
+        P = ar_panel(rng, 6, ["S1", "S2", "S3", "S4"], ρ_of, 200)
+        g = estimate_persistence_by_group(P, :gap, :grp)
+        @test g.groups == ["a", "b"]
+        @test g.ρ[1] ≈ 0.3 atol = 0.05
+        @test g.ρ[2] ≈ 0.7 atol = 0.05
+        @test g.half_life ≈ half_life.(g.ρ) && sum(g.n) == nrow(P) - 24
+        d = persistence_difference(g, "a", "b")
+        @test d.difference ≈ g.ρ[1] - g.ρ[2] && d.t < -5
+        @test_throws ArgumentError persistence_difference(g, "a", "x")
+        @test_throws ArgumentError estimate_persistence_by_group(P[P.grp .== "a", :], :gap, :grp)
+
+        # short panel: the jackknife removes most of the Nickell bias
+        S = ar_panel(rng, 40, ["S$k" for k in 1:10], s -> 0.6, 8)
+        jk = jackknife_persistence(S, :gap)
+        @test jk.groups == ["all"] && jk.ρ_raw[1] < 0.5
+        @test abs(jk.ρ[1] - 0.6) < abs(jk.ρ_raw[1] - 0.6) && abs(jk.ρ[1] - 0.6) < 0.1
+        @test jk.ρ[1] ≈ 2jk.ρ_raw[1] - (jk.ρ_first[1] + jk.ρ_second[1]) / 2
+        @test length(jackknife_persistence(P, :gap; group = :grp).ρ) == 2
+
+        # cluster bootstrap over countries: reproducible, bounds around the estimate
+        B = ar_panel(rng, 8, ["S1", "S2", "S3", "S4"], ρ_of, 30)
+        b1 = bootstrap_persistence(B, :gap; group = :grp, reps = 49, seed = 3)
+        b2 = bootstrap_persistence(B, :gap; group = :grp, reps = 49, seed = 3)
+        @test b1.draws == b2.draws && b1.failed == 0 && size(b1.draws) == (49, 2)
+        @test all(b1.lower .<= b1.ρ .<= b1.upper)
+        @test b1.half_life_lower ≈ half_life.(b1.lower)
+        bj = bootstrap_persistence(B, :gap; reps = 19, seed = 4, jackknife = true)
+        @test bj.groups == ["all"] && bj.lower[1] < bj.upper[1]
+        @test_throws ArgumentError bootstrap_persistence(B, :gap; reps = 1)
+        @test_throws ArgumentError bootstrap_persistence(B, :gap; level = 1.0)
+    end
+
     @testset "Wage-profit frontier" begin
         A = create_technical_matrix(6, seed = 5)
         l = fill(0.4, 6) .+ 0.1 .* (1:6) ./ 6

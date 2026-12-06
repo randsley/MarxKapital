@@ -677,11 +677,7 @@ clustered by country; `permanent`, a DataFrame of `geo, section, p`;
 dynamic specification.
 """
 function estimate_persistence(panel::AbstractDataFrame, col::Symbol)
-    z = Float64.(panel[!, col])
-    idx = Dict((panel.geo[i], panel.section[i], panel.year[i]) => i for i in 1:nrow(panel))
-    rows = [i for i in 1:nrow(panel) if haskey(idx, (panel.geo[i], panel.section[i], panel.year[i] - 1))]
-    length(rows) > 3 || throw(ArgumentError("too few rows with a previous year ($(length(rows)))"))
-    lag = [z[idx[(panel.geo[i], panel.section[i], panel.year[i] - 1)]] for i in rows]
+    rows, z, lag = _lagged(panel, col)
     Q = panel[rows, :]
     e = estimate_fe_ols(Q, z[rows], lag; effects = (:geo_section,))
     ρ = e.β[1]
@@ -699,4 +695,156 @@ function estimate_persistence(panel::AbstractDataFrame, col::Symbol)
     return (ρ = ρ, se_ρ = e.se_cluster[1],
             permanent = DataFrame(geo = first.(us), section = last.(us), p = p),
             sd_permanent = std(p), between_share = between, n = length(rows))
+end
+
+"""
+The rows of `panel` whose previous year is in the panel (same `geo` and
+`section`), the column `col` as `Float64`, and its lag on those rows.
+"""
+function _lagged(panel::AbstractDataFrame, col::Symbol)
+    z = Float64.(panel[!, col])
+    idx = Dict((panel.geo[i], panel.section[i], panel.year[i]) => i for i in 1:nrow(panel))
+    rows = [i for i in 1:nrow(panel) if haskey(idx, (panel.geo[i], panel.section[i], panel.year[i] - 1))]
+    length(rows) > 3 || throw(ArgumentError("too few rows with a previous year ($(length(rows)))"))
+    lag = [z[idx[(panel.geo[i], panel.section[i], panel.year[i] - 1)]] for i in rows]
+    return rows, z, lag
+end
+
+"""
+    half_life(ρ)
+
+Years for a deviation that follows `gapₜ = ρ·gapₜ₋₁` to halve:
+`log(0.5)/log(ρ)` for `0 < ρ < 1`, `Inf` for `ρ ≥ 1` (it never halves) and
+`0.0` for `ρ ≤ 0` (it is gone, or has changed sign, after a year).
+"""
+half_life(ρ::Real) = ρ >= 1 ? Inf : ρ <= 0 ? 0.0 : log(0.5) / log(ρ)
+
+"""
+    estimate_persistence_by_group(panel, col, group)
+
+The persistence regression of `estimate_persistence` with one `ρ` per
+value of the column `group` (e.g. platform industries against the rest),
+in one fixed-effects regression,
+
+    gapᵢₜ = aᵢ + ρ_g(i)·gapᵢ,ₜ₋₁ + uᵢₜ,
+
+with an effect for each country × sector and errors clustered by country.
+Returns `(groups, ρ, se, half_life, n, V)`: the groups (sorted), and per
+group `ρ`, its clustered standard error, the half-life and the number of
+rows; `V` is the clustered covariance of the `ρ`s, for
+`persistence_difference`.
+"""
+function estimate_persistence_by_group(panel::AbstractDataFrame, col::Symbol, group::Symbol)
+    rows, z, lag = _lagged(panel, col)
+    Q = panel[rows, :]
+    gl = string.(Q[!, group])
+    gs = sort(unique(gl))
+    length(gs) >= 2 || throw(ArgumentError("group $group has a single value ($(only(gs)))"))
+    X = reduce(hcat, [lag .* (gl .== g) for g in gs])
+    e = estimate_fe_ols(Q, z[rows], X; effects = (:geo_section,))
+    return (groups = gs, ρ = e.β, se = e.se_cluster, half_life = half_life.(e.β),
+            n = [count(==(g), gl) for g in gs], V = e.V_cluster)
+end
+
+"""
+    persistence_difference(r, a, b)
+
+`ρ_a − ρ_b` from the result `r` of `estimate_persistence_by_group`, with
+its clustered standard error and t statistic: `(difference, se, t)`.
+"""
+function persistence_difference(r, a, b)
+    i, j = findfirst(==(string(a)), r.groups), findfirst(==(string(b)), r.groups)
+    (i === nothing || j === nothing) && throw(ArgumentError("groups are $(join(r.groups, ", "))"))
+    d = r.ρ[i] - r.ρ[j]
+    se = sqrt(r.V[i, i] + r.V[j, j] - 2 * r.V[i, j])
+    return (difference = d, se = se, t = d / se)
+end
+
+"""
+    jackknife_persistence(panel, col; group = nothing)
+
+The half-panel jackknife (Dhaene and Jochmans, 2015) for the Nickell bias
+of `ρ` in the persistence regression, which is of order `1/T` (downward
+for `ρ > 0`): `ρ̃ = 2ρ̂ − (ρ̂₁ + ρ̂₂)/2`, where `ρ̂₁` and `ρ̂₂` are the
+estimates on the first and second half of each unit's years (split at the
+unit's middle year, each half with its own unit effects), so the `1/T`
+terms cancel. With `group`, one `ρ` per group (`estimate_persistence_by_group`).
+Returns `(groups, ρ, ρ_raw, ρ_first, ρ_second)`, vectors in the order of
+`groups` (`["all"]` without `group`).
+
+The correction assumes each unit's mean is the same in both halves. If the
+level drifts (a trend, a break), each half's unit effects absorb part of
+the drift, `ρ̂₁` and `ρ̂₂` fall below `ρ̂` for that reason too, and the
+jackknife overcorrects, towards 1; compare it with the estimate on
+detrended data before reading a long half-life into it.
+"""
+function jackknife_persistence(panel::AbstractDataFrame, col::Symbol; group = nothing)
+    fit(P) = group === nothing ? [estimate_persistence(P, col).ρ] :
+                                 estimate_persistence_by_group(P, col, group).ρ
+    groups = group === nothing ? ["all"] : sort(unique(string.(panel[!, group])))
+    first_half = falses(nrow(panel))
+    for d in groupby(DataFrame(geo = panel.geo, section = panel.section, year = panel.year,
+                               row = 1:nrow(panel)), [:geo, :section])
+        ys = sort(d.year)
+        cut = ys[cld(length(ys), 2)]
+        first_half[d.row[d.year .<= cut]] .= true
+    end
+    raw = fit(panel)
+    r1, r2 = fit(panel[first_half, :]), fit(panel[.!first_half, :])
+    return (groups = groups, ρ = 2 .* raw .- (r1 .+ r2) ./ 2, ρ_raw = raw, ρ_first = r1, ρ_second = r2)
+end
+
+"""
+    bootstrap_persistence(panel, col; group = nothing, reps = 499, seed = 1,
+                          level = 0.95, jackknife = false)
+
+Confidence intervals for `ρ` (one per group with `group`) by a cluster
+bootstrap over countries: each replicate draws the countries of `panel`
+with replacement (a country drawn twice enters as two countries) and
+re-estimates `ρ`, keeping the correlation of a country's sectors and years
+together. With `jackknife = true` each replicate is jackknife-corrected
+(`jackknife_persistence`). Replicates whose estimate fails (a group absent
+from the draw, say) are skipped and counted. Returns `(groups, ρ, lower,
+upper, half_life, half_life_lower, half_life_upper, draws, failed)`: the
+point estimates, percentile bounds at `level`, the half-lives at the
+estimate and at the bounds, the `reps × groups` matrix of replicates (for
+intervals of differences between groups) and the number skipped.
+Reproducible for a given `seed`.
+"""
+function bootstrap_persistence(panel::AbstractDataFrame, col::Symbol; group = nothing, reps::Integer = 499,
+                               seed::Integer = 1, level::Real = 0.95, jackknife::Bool = false)
+    reps >= 2 || throw(ArgumentError("reps must be at least 2"))
+    0 < level < 1 || throw(ArgumentError("level must be in (0, 1)"))
+    fit(P) = jackknife ? jackknife_persistence(P, col; group = group).ρ :
+             group === nothing ? [estimate_persistence(P, col).ρ] : estimate_persistence_by_group(P, col, group).ρ
+    groups = group === nothing ? ["all"] : sort(unique(string.(panel[!, group])))
+    point = fit(panel)
+    geos = sort(unique(panel.geo))
+    by_geo = Dict(g => panel[panel.geo .== g, :] for g in geos)
+    rng = MersenneTwister(seed)
+    draws = fill(NaN, reps, length(groups))
+    failed = 0
+    for b in 1:reps
+        pick = rand(rng, geos, length(geos))
+        P = reduce(vcat, [(d = copy(by_geo[g]); d.geo = fill("$(g)#$k", nrow(d)); d) for (k, g) in enumerate(pick)])
+        est = try
+            fit(P)
+        catch err
+            (err isa ArgumentError || err isa ErrorException) || rethrow()
+            nothing
+        end
+        if est === nothing || length(est) != length(groups)
+            failed += 1
+        else
+            draws[b, :] .= est
+        end
+    end
+    ok = vec(all(isfinite, draws; dims = 2))
+    count(ok) >= 2 || error("fewer than 2 replicates succeeded")
+    a = (1 - level) / 2
+    lo = [quantile(draws[ok, j], a) for j in eachindex(groups)]
+    hi = [quantile(draws[ok, j], 1 - a) for j in eachindex(groups)]
+    return (groups = groups, ρ = point, lower = lo, upper = hi, half_life = half_life.(point),
+            half_life_lower = half_life.(lo), half_life_upper = half_life.(hi), draws = draws[ok, :],
+            failed = failed)
 end

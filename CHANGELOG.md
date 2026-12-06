@@ -20,6 +20,15 @@ Format based on Keep a Changelog. Semantic versioning.
   weights hours by relative wages (complex labour reduced to simple), which
   gives an equal rate of surplus value, `s = W·ΣΠ/ΣW`; `rent` is the same
   either way. `Σ T = 0` and `Σ rent = 0` in every country-year (tested).
+- Persistence by group (`src/mobility_estimation.jl`):
+  `estimate_persistence_by_group` (one `ρ` per group in one fixed-effects
+  regression, clustered errors), `persistence_difference`, `half_life`,
+  the half-panel jackknife `jackknife_persistence` for the Nickell bias
+  (its docstring warns that it overcorrects when unit levels drift) and
+  the country-cluster bootstrap `bootstrap_persistence`. Notebook 16's
+  persistence section uses them: IT and information services' rent is no
+  more persistent than other industries' (difference 0.02, bootstrap
+  interval −0.12 to +0.09).
 - Notebook 16, *Rent at the industry level*: notebook 15's tests with
   section J split into J58-J60, J61 and J62_J63 for the 16 countries with
   capital stocks at that level. IT and information services earn a

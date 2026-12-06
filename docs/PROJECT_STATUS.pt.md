@@ -17,7 +17,7 @@ da reprodução ampliada. É calibrado com dados do Eurostat e da AMECO
 através das suas APIs SDMX oficiais, e os parâmetros de acumulação são
 estimados nas contas setoriais da UE.
 
-- **Estado:** funcional e testado (724 testes em CI, mais uma execução de
+- **Estado:** funcional e testado (743 testes em CI, mais uma execução de
   verificação de todos os notebooks). Os dados por omissão são sintéticos;
   os dados reais são opcionais.
 - **Artigo:** `paper/main.tex`, com todos os números gerados pelos scripts
@@ -80,7 +80,7 @@ acumulação, os ciclos e a fronteira salário-lucro.
 
 ## Testes
 
-`test/runtests.jl` (724 testes) corre offline, localmente e em CI (GitHub
+`test/runtests.jl` (743 testes) corre offline, localmente e em CI (GitHub
 Actions, Julia 1.10 e 1, em cada push e pull request para `main`). A CI
 executa também todos os notebooks (`test/notebooks.jl`). Os caminhos com
 rede (`data_source = :eurostat`, `sector_data = :eurostat`,

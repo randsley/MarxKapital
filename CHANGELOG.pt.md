@@ -21,6 +21,16 @@ Formato baseado em Keep a Changelog. Versionamento semântico.
   (trabalho complexo reduzido a simples), o que dá uma taxa de mais-valia
   igual, `s = W·ΣΠ/ΣW`; `rent` é igual nos dois casos. `Σ T = 0` e
   `Σ rent = 0` em cada país-ano (testado).
+- Persistência por grupo (`src/mobility_estimation.jl`):
+  `estimate_persistence_by_group` (um `ρ` por grupo numa só regressão de
+  efeitos fixos, erros por clusters), `persistence_difference`,
+  `half_life`, o jackknife de meio painel `jackknife_persistence` para o
+  enviesamento de Nickell (a docstring avisa que corrige em excesso
+  quando os níveis das unidades derivam) e o bootstrap por clusters de
+  países `bootstrap_persistence`. A secção de persistência do notebook 16
+  usa-os: a renda das atividades de informática e serviços de informação
+  não é mais persistente do que a de outros ramos (diferença 0,02,
+  intervalo bootstrap de −0,12 a +0,09).
 - Notebook 16, *Rent at the industry level*: os testes do notebook 15 com
   a secção J dividida em J58-J60, J61 e J62_J63, para os 16 países com
   stocks de capital a esse nível. As atividades de informática e serviços
