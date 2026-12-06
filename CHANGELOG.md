@@ -20,6 +20,21 @@ Format based on Keep a Changelog. Semantic versioning.
   weights hours by relative wages (complex labour reduced to simple), which
   gives an equal rate of surplus value, `s = W·ΣΠ/ΣW`; `rent` is the same
   either way. `Σ T = 0` and `Σ rent = 0` in every country-year (tested).
+- `data/eurostat_eu_a64.csv` (`data/build_eurostat_a64.jl`): the A64
+  industries inside sections J and C that the value-transfer test needs
+  (J58-J60, J61, J62_J63, C20), for the 26 countries of the section
+  extract, with the same series plus the capital stock of intellectual
+  property products. Eurostat publishes capital stocks at this level for
+  13 countries; for Germany, Spain and Denmark (to 2021) the stock is the
+  EUKLEMS & INTANProd share of the industry in its section
+  (`data/euklems_capital_shares.csv`, `data/build_euklems_shares.jl`) times
+  Eurostat's section stock, marked in `capital_source`.
+- `split_sections` (`src/value_transfers.jl`): replaces sections by their
+  industries (or an industry and the residual, e.g. C20 and the rest of C)
+  for each country's longest run of complete years, ready for
+  `compute_value_transfers`. The Eurostat parser
+  (`_fetch_eurostat_sections_by_geo`) takes an optional list of `codes`
+  to keep A64 industries.
 - Notebook 15, *Value transfers and rent: a test of techno-feudalism*:
   the decomposition on the 26-country panel at the level of NACE sections,
   with both ways of counting labour, asking whether section J (information

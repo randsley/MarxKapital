@@ -86,11 +86,12 @@ Dict{String,Dict{String,Dict{Int,Float64}}} country (`geo`) → NACE section →
 (year → value). The key may name several countries (`…AT+BE+PT`) or leave
 `geo` open. Filters the response to rows whose `nace_r2` is a 1-letter section
 (A-S); ignores the finer A64 subdivisions and the T/U sections (household and
-extraterritorial activities, irrelevant here). A failure (network, format, no
-data) returns an empty dictionary; it never throws.
+extraterritorial activities, irrelevant here). With `codes`, keeps those
+`nace_r2` codes instead (e.g. A64 industries such as `"J61"`). A failure
+(network, format, no data) returns an empty dictionary; it never throws.
 """
-function _fetch_eurostat_sections_by_geo(dataflow::String, key_::String; readtimeout = 30)
-    _fetch_eurostat_sections_by(dataflow, key_, "geo"; readtimeout = readtimeout)
+function _fetch_eurostat_sections_by_geo(dataflow::String, key_::String; readtimeout = 30, codes = nothing)
+    _fetch_eurostat_sections_by(dataflow, key_, "geo"; readtimeout = readtimeout, codes = codes)
 end
 
 """
@@ -98,7 +99,8 @@ Like `_fetch_eurostat_sections_by_geo`, grouped by the dimension `column` of
 the response instead of `geo` (for example `"asset10"`, for a key naming one
 country and several asset types).
 """
-function _fetch_eurostat_sections_by(dataflow::String, key_::String, column::String; readtimeout = 30)
+function _fetch_eurostat_sections_by(dataflow::String, key_::String, column::String; readtimeout = 30,
+                                     codes = nothing)
     none = Dict{String, Dict{String, Dict{Int, Float64}}}()
     url = "$EUROSTAT_SDMX_BASE_URL/data/ESTAT,$dataflow,1.0/$key_?format=SDMX-CSV"
     try
@@ -112,7 +114,7 @@ function _fetch_eurostat_sections_by(dataflow::String, key_::String, column::Str
         result = none
         for row in eachrow(df)
             section = String(row.nace_r2)
-            (length(section) == 1 && section in NACE_SECTIONS) || continue
+            (codes === nothing ? (length(section) == 1 && section in NACE_SECTIONS) : section in codes) || continue
             ismissing(row.OBS_VALUE) && continue
             d = get!(get!(result, String(row[column]), Dict{String, Dict{Int, Float64}}()),
                      section, Dict{Int, Float64}())

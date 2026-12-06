@@ -173,3 +173,93 @@ function check_value_transfers(P::AbstractDataFrame)
     end
     return (T = devT, rent = devR, split = devS)
 end
+
+"""
+    split_sections(sectors, a64; split = ["J" => ["J58-J60", "J61", "J62_J63"]],
+                   require = [:GVA, :compensation, :CFC, :capital_stock, :hours])
+
+A sectoral panel in which each section named in `split` is replaced by its
+industries, ready for `compute_value_transfers` (the industries go in the
+`section` column). `sectors` is the section extract
+(`data/eurostat_eu_sectors.csv`), `a64` the industry extract
+(`data/eurostat_eu_a64.csv`: `geo, industry, year` and the same value
+columns). An industry code that is not in `a64` (at most one per section,
+e.g. `"C" => ["C20", "C_other"]`) is the residual: the section minus the
+other industries listed, column by column.
+
+For each country it keeps the longest run of consecutive years (the latest,
+on a tie) in which every industry of every split has a value in every
+`require` column, since the panel builders need consecutive years; a
+country with no such year is dropped. Only the value columns the two
+extracts share are kept. Returns `(data, years, dropped)`: the panel, a
+`Dict` country → years kept, and the countries dropped.
+"""
+function split_sections(sectors::AbstractDataFrame, a64::AbstractDataFrame;
+                        split = ["J" => ["J58-J60", "J61", "J62_J63"]],
+                        require = [:GVA, :compensation, :CFC, :capital_stock, :hours])
+    cols = Symbol.(intersect(names(sectors), names(a64)))
+    vcols = setdiff(cols, [:geo, :section, :industry, :year, :capital_source])
+    for c in require
+        c in vcols || throw(ArgumentError("column $c is not in both extracts"))
+    end
+    for (parent, parts) in split
+        missing_parts = [p for p in parts if !(p in String.(a64.industry))]
+        length(missing_parts) <= 1 ||
+            throw(ArgumentError("section $parent: at most one residual industry, got $(join(missing_parts, ", "))"))
+        isempty(parts) && throw(ArgumentError("section $parent: no industries"))
+    end
+    sec = Dict((String(r.geo), String(r.section), Int(r.year)) => r for r in eachrow(sectors))
+    ind = Dict((String(r.geo), String(r.industry), Int(r.year)) => r for r in eachrow(a64))
+    val(r, c) = r === nothing ? missing : r[c]
+
+    """Values of industry `p` of section `parent` in (g, y): a row of a64, or the residual."""
+    function part_values(g, parent, parts, p, y)
+        haskey(ind, (g, p, y)) && return Dict(c => val(ind[(g, p, y)], c) for c in vcols)
+        haskey(sec, (g, parent, y)) || return Dict(c => missing for c in vcols)
+        others = [get(ind, (g, q, y), nothing) for q in parts if q != p]
+        Dict(c => val(sec[(g, parent, y)], c) - sum(val(o, c) for o in others) for c in vcols)
+    end
+
+    out = DataFrame([:geo => String[], :section => String[], :year => Int[]])
+    for c in vcols
+        out[!, c] = Union{Missing, Float64}[]
+    end
+    years_kept = Dict{String, UnitRange{Int}}()
+    dropped = String[]
+    for g in sort(unique(String.(sectors.geo)))
+        ys = sort(unique(Int.(sectors.year[String.(sectors.geo) .== g])))
+        vals = Dict((parent, p, y) => part_values(g, parent, parts, p, y)
+                    for (parent, parts) in split for p in parts for y in ys)
+        ok(y) = all(!ismissing(vals[(parent, p, y)][c]) for (parent, parts) in split for p in parts for c in require)
+        best, start = 0:-1, nothing                 # longest run of consecutive complete years
+        for (i, y) in enumerate(ys)
+            if ok(y)
+                (start === nothing || y != ys[i-1] + 1) && (start = y)
+                length(start:y) >= length(best) && (best = start:y)
+            else
+                start = nothing
+            end
+        end
+        if isempty(best)
+            push!(dropped, g)
+            continue
+        end
+        years_kept[g] = best
+        parents = first.(split)
+        for y in best
+            for s in sort(unique(String.(sectors.section[String.(sectors.geo) .== g])))
+                if s in parents
+                    parts = last(split[findfirst(==(s), parents)])
+                    for p in parts
+                        v = vals[(s, p, y)]
+                        push!(out, (; geo = g, section = p, year = y, (c => v[c] for c in vcols)...))
+                    end
+                else
+                    r = sec[(g, s, y)]
+                    push!(out, (; geo = g, section = s, year = y, (c => r[c] for c in vcols)...))
+                end
+            end
+        end
+    end
+    return (data = out, years = years_kept, dropped = dropped)
+end

@@ -15,6 +15,8 @@ data/*.xlsx
 # ...except the small static extracts the notebooks read (data/build_*.jl)
 !data/ameco_eu27.csv
 !data/eurostat_eu_sectors.csv
+!data/eurostat_eu_a64.csv
+!data/euklems_capital_shares.csv
 
 # Saídas / gráficos
 *.png

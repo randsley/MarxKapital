@@ -21,6 +21,21 @@ Formato baseado em Keep a Changelog. Versionamento semântico.
   (trabalho complexo reduzido a simples), o que dá uma taxa de mais-valia
   igual, `s = W·ΣΠ/ΣW`; `rent` é igual nos dois casos. `Σ T = 0` e
   `Σ rent = 0` em cada país-ano (testado).
+- `data/eurostat_eu_a64.csv` (`data/build_eurostat_a64.jl`): os ramos A64
+  das secções J e C de que o teste das transferências de valor precisa
+  (J58-J60, J61, J62_J63, C20), para os 26 países do extrato por secções,
+  com as mesmas séries e o stock de capital em produtos de propriedade
+  intelectual. O Eurostat publica stocks de capital a este nível para 13
+  países; para a Alemanha, Espanha e Dinamarca (até 2021) o stock é a
+  quota do ramo na sua secção segundo o EUKLEMS & INTANProd
+  (`data/euklems_capital_shares.csv`, `data/build_euklems_shares.jl`) vezes
+  o stock da secção do Eurostat, assinalado em `capital_source`.
+- `split_sections` (`src/value_transfers.jl`): substitui secções pelos seus
+  ramos (ou um ramo e o resto, p. ex. C20 e o resto de C) na sequência
+  mais longa de anos completos de cada país, pronta para
+  `compute_value_transfers`. O parser do Eurostat
+  (`_fetch_eurostat_sections_by_geo`) aceita uma lista opcional de
+  `codes` para guardar ramos A64.
 - Notebook 15, *Value transfers and rent: a test of techno-feudalism*: a
   decomposição no painel de 26 países ao nível das secções NACE, com as
   duas formas de contar o trabalho, perguntando se a secção J (informação

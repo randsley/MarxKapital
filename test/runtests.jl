@@ -954,6 +954,37 @@ include(joinpath(@__DIR__, "..", "src", "MarxKapital.jl"))
         @test_throws ErrorException compute_value_transfers(raw[raw.year .!= 2002, :]; sections = secs)
         @test_throws ErrorException compute_value_transfers(raw[.!((raw.section .== "J") .& (raw.year .== 2003)), :];
                                                             sections = secs)
+
+        # split_sections: J replaced by its industries, C by C20 and the residual
+        sec = DataFrame(geo = String[], section = String[], year = Int[], GVA = Float64[], compensation = Float64[],
+                        CFC = Float64[], capital_stock = Float64[], hours = Float64[], GVA_volume = Float64[])
+        for g in ("AA", "BB"), s in ("A", "C", "J"), y in 2000:2005
+            push!(sec, (g, s, y, 30.0, 10.0, 2.0, 100.0, 20.0, 1.0))
+        end
+        a64 = DataFrame(geo = String[], industry = String[], section = String[], year = Int[],
+                        GVA = Union{Missing, Float64}[], compensation = Float64[], CFC = Float64[],
+                        capital_stock = Union{Missing, Float64}[], hours = Float64[], capital_source = String[])
+        for g in ("AA", "BB"), y in 2000:2005
+            # BB lacks J2's capital in 2002, so its longest complete run is 2003–2005
+            push!(a64, (g, "J1", "J", y, 10.0, 4.0, 0.5, 40.0, 5.0, "eurostat"))
+            push!(a64, (g, "J2", "J", y, 20.0, 6.0, 1.5, (g, y) == ("BB", 2002) ? missing : 60.0, 15.0, "eurostat"))
+            push!(a64, (g, "C20", "C", y, 12.0, 3.0, 0.5, 30.0, 4.0, "eurostat"))
+        end
+        S = split_sections(sec, a64; split = ["J" => ["J1", "J2"]])
+        @test S.years == Dict("AA" => 2000:2005, "BB" => 2003:2005) && isempty(S.dropped)
+        @test sort(unique(S.data.section)) == ["A", "C", "J1", "J2"]
+        @test !("GVA_volume" in names(S.data)) && !("capital_source" in names(S.data))
+        r = S.data[(S.data.geo .== "AA") .& (S.data.section .== "J2") .& (S.data.year .== 2001), :][1, :]
+        @test r.GVA == 20 && r.capital_stock == 60
+        @test check_value_transfers(compute_value_transfers(S.data; sections = ["A", "C", "J1", "J2"])).rent < 1e-12
+        Sc = split_sections(sec, a64; split = ["C" => ["C20", "C_other"]])
+        rc = Sc.data[(Sc.data.section .== "C_other"), :]
+        @test all(rc.GVA .== 18) && all(rc.capital_stock .== 70) && all(rc.hours .== 16)
+        # a country with no complete year is dropped
+        a64b = copy(a64); a64b.capital_stock[a64b.geo .== "BB"] .= missing
+        @test split_sections(sec, a64b; split = ["J" => ["J1", "J2"]]).dropped == ["BB"]
+        @test_throws ArgumentError split_sections(sec, a64; split = ["J" => ["X1", "X2"]])
+        @test_throws ArgumentError split_sections(sec, a64; require = [:employment])
     end
 
     @testset "Wage-profit frontier" begin
