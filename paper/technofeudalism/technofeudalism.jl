@@ -7,7 +7,9 @@
 # Run with:  julia --project=. paper/technofeudalism/technofeudalism.jl
 # No network access. Reads data/eurostat_eu_sectors.csv, eurostat_eu_a64.csv,
 # ameco_eu27.csv, figaro_domestic.csv and eurostat_eu_assets.csv (the same as
-# notebooks 15–18). Writes, in paper/technofeudalism/figures/:
+# notebooks 15–18), and FIGARO's EU and world systems, figaro_labor_values.csv,
+# figaro_world_labor_values.csv and figaro_world_embodied_hours.csv (notebook 19).
+# Writes, in paper/technofeudalism/figures/:
 #   technofeudalism_stats.tex  \newcommand macros for every number in the text
 #   table_robustness.tex       the specification grid
 #   fig*.pdf                   the figures
@@ -308,6 +310,99 @@ for g in intersect(["DE", "FR", "IT", "ES", "NL", "AT", "SE", "PT"], GEOS)
 end
 hline!(p0, [0]; color = :black, lw = 0.5, label = "")
 savefig(p0, joinpath(FIG, "fig1_rent_it.pdf"))
+
+# ----------------------------------------------------------------------------
+# 6. Labour embodied across borders: FIGARO's EU and world systems
+# ----------------------------------------------------------------------------
+println("\n6. labour embodied across borders")
+FE = CSV.read(joinpath(DATA, "figaro_labor_values.csv"), DataFrame)
+FW = CSV.read(joinpath(DATA, "figaro_world_labor_values.csv"), DataFrame)
+VINTAGE["world"] = vintage("figaro_world_labor_values_PROVENANCE.md")
+const XYEARS = 2015:maximum(FW.year)                 # the window both systems cover
+const XIND = setdiff(unique(FE.section), ["T"])     # T (households as employers) has no profit
+EUX = Set(unique(FE.geo))
+NAME = Dict("A" => "agriculture", "B" => "mining", "C20" => "chemicals", "C_other" => "other manufacturing",
+            "D" => "energy", "E" => "water and waste", "F" => "construction", "G" => "trade", "H" => "transport",
+            "I" => "accommodation", "J58-J60" => "publishing and broadcasting", "J61" => "telecommunications",
+            "J62_J63" => "IT and information services", "K" => "finance", "L" => "real estate",
+            "M" => "professional services", "N" => "administrative services", "O" => "public administration",
+            "P" => "education", "Q" => "health", "R" => "arts", "S" => "other services")
+record!("TFFigCountries", string(length(EUX)))
+record!("TFFigFrom", string(minimum(FE.year))); record!("TFFigTo", string(maximum(FE.year)))
+record!("TFWorldAreas", string(length(unique(FW.geo))))
+tim = Set(m.captures[1] for m in eachmatch(r"\| (\w+) \| OECD TiM", read(joinpath(DATA, "figaro_world_labor_values_PROVENANCE.md"), String)))
+record!("TFTimCountries", string(length(tim)))
+record!("TFWorldFrom", string(minimum(FW.year))); record!("TFWorldTo", string(maximum(FW.year)))
+record!("TFXFrom", string(first(XYEARS))); record!("TFXTo", string(last(XYEARS)))
+eur_h = combine(groupby(FE, [:geo, :year]), [:W, :profit, :hours] => ((w, p, h) -> sum(w .+ p) / sum(h)) => :melt)
+FE = innerjoin(FE, eur_h, on = [:geo, :year])
+RE = FE[in.(FE.year, Ref(XYEARS)), :]
+RW = FW[in.(FW.year, Ref(XYEARS)), :]
+
+# labour values: the share of IT services' hours worked in other EU countries, and outside the EU
+L1 = combine(groupby(RE[in.(RE.section, Ref(XIND)), :], :section), :foreign_share => median => :f)
+sort!(L1, :f; rev = true)
+record!("TFForeignIT", num(100 * L1.f[L1.section .== "J62_J63"][1]))
+record!("TFForeignITRank", string(findfirst(==("J62_J63"), L1.section)))
+record!("TFForeignIndustries", string(nrow(L1)))
+lw = innerjoin(RW[in.(RW.geo, Ref(EUX)) .& in.(RW.section, Ref(XIND)), [:geo, :section, :year, :lambda, :nonEU_share]],
+               RE[:, [:geo, :section, :year, :lambda_eu]], on = [:geo, :section, :year])
+L2 = combine(groupby(lw, :section), [:lambda, :lambda_eu] => ((a, b) -> 100 * median(a ./ b .- 1)) => :up,
+             :nonEU_share => (v -> 100 * median(v)) => :out)
+sort!(L2, :up)
+record!("TFUpliftMin", num(L2.up[1])); record!("TFUpliftMinName", NAME[L2.section[1]])
+record!("TFUpliftMax", num(L2.up[end])); record!("TFUpliftMaxName", NAME[L2.section[end]])
+record!("TFUpliftIT", num(L2.up[L2.section .== "J62_J63"][1]))
+record!("TFNonEUIT", num(L2.out[L2.section .== "J62_J63"][1]))
+emb = CSV.read(joinpath(DATA, "figaro_world_embodied_hours.csv"), DataFrame)
+de = emb[(emb.section .== "J62_J63") .& in.(emb.year, Ref(XYEARS)), :]
+orig = Dict(c => sum(de[!, c]) for c in names(emb)[4:end] if !(c in EUX))
+tot = sum(values(orig))
+record!("TFNonEUITRest", num(100 * orig["WRL_REST"] / tot; d = 0))
+record!("TFNonEUITIndia", num(100 * orig["IN"] / tot; d = 0))
+record!("TFNonEUITChina", num(100 * orig["CN"] / tot; d = 0))
+
+# transfers T = profit − s, % of gross profit, at each country's own MELT: direct hours and three subsystems
+pshare(t, p) = 100 * sum(t) / sum(p)
+RE.T_direct = RE.profit .- (RE.melt .* RE.hours .- RE.W)
+RE.T_dom = RE.dom_profit .- RE.dom_s_own
+RE.T_eu = RE.eu_profit .- RE.eu_s_own
+RE.T_eucommon = RE.eu_profit .- RE.eu_s_common
+RE.T_domcommon = RE.dom_profit .- RE.dom_s_common
+RW.T_own = RW.profit_sub .- RW.s_own
+RW.T_world = RW.profit_sub .- RW.s_common
+X1 = combine(groupby(RE[in.(RE.section, Ref(XIND)), :], [:geo, :section]),
+             [:T_direct, :profit] => pshare => :direct, [:T_dom, :dom_profit] => pshare => :dom,
+             [:T_eu, :eu_profit] => pshare => :eu, [:T_eucommon, :eu_profit] => pshare => :eucommon)
+X2 = combine(groupby(RW[in.(RW.geo, Ref(EUX)) .& in.(RW.section, Ref(XIND)), :], [:geo, :section]),
+             [:T_own, :profit_sub] => pshare => :world, [:T_world, :profit_sub] => pshare => :worldcommon)
+X = innerjoin(X1, X2, on = [:geo, :section])
+xj = X[X.section .== "J62_J63", :]
+for (lab, c) in [("Direct", :direct), ("Domestic", :dom), ("EU", :eu), ("World", :world),
+                 ("EUMELT", :eucommon), ("WorldMELT", :worldcommon)]
+    record!("TFX$(lab)IT", num(median(xj[!, c])))
+    record!("TFX$(lab)ITPositive", string(count(>(0), xj[!, c])))
+end
+rows = combine(groupby(X, :section), :eu => median => :eu, :world => median => :world)
+record!("TFRankCorWorld", fmt(cor(rnk(rows.eu), rnk(rows.world)); d = 2))
+record!("TFXCountries", string(nrow(xj)))
+
+# one common MELT: the transfer of each country by place of work, against its value added per hour
+C1 = combine(groupby(RE, :geo), [:W, :profit, :hours] => ((w, p, h) -> sum(w .+ p) / sum(h)) => :va_h,
+             [:T_domcommon, :profit] => pshare => :place,
+             [:T_eucommon, :T_domcommon, :profit] => ((a, b, p) -> 100 * (sum(a) - sum(b)) / sum(p)) => :regroup)
+record!("TFCorPlace", num(cor(C1.va_h, C1.place); d = 2))
+record!("TFCorRegroup", num(cor(C1.va_h, C1.regroup); d = 2))
+mw = combine(groupby(RW, :year), [:W, :profit, :hours] => ((w, p, h) -> sum(w .+ p) / sum(h)) => :mu)
+record!("TFWorldMELT", num(1000 * median(mw.mu)))
+RW2 = innerjoin(RW, mw, on = :year)
+RW2.region = [g in EUX ? "EU" : g for g in RW2.geo]
+P2 = combine(groupby(RW2, :region), [:W, :profit, :hours, :mu] => ((w, p, h, u) -> 100 * sum(w .+ p .- u .* h) / sum(p)) => :place,
+             [:W, :profit, :hours] => ((w, p, h) -> 1000 * sum(w .+ p) / sum(h)) => :va_h)
+for (lab, g) in [("EU", "EU"), ("US", "US"), ("China", "CN"), ("India", "IN")]
+    record!("TFPlace$lab", num(P2.place[P2.region .== g][1]))
+    record!("TFValueHour$lab", num(P2.va_h[P2.region .== g][1]))
+end
 
 # ----------------------------------------------------------------------------
 # outputs

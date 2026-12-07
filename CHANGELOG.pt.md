@@ -42,8 +42,9 @@ Formato baseado em Keep a Changelog. Versionamento semântico.
   bruto; capital `K`, `K + V` ou tangível; trabalhadores por conta própria
   excluídos ou imputados; finanças incluídas ou não; grupo de plataformas
   principal ou alargado), o teste ao nível da secção com e sem a Irlanda, a
-  verificação do investimento e as referências dos subsistemas e de Sraffa.
-  Escreve as macros de `figures/technofeudalism_stats.tex`, as tabelas de
+  verificação do investimento, as referências dos subsistemas e de Sraffa e
+  o trabalho incorporado além-fronteiras (sistemas da UE e mundial do
+  FIGARO). Escreve as macros de `figures/technofeudalism_stats.tex`, as tabelas de
   robustez e das referências, três figuras e `results.csv` (todas as
   especificações, com a data das extrações). `main.tex` lê todos os números
   dessas macros.
