@@ -8,7 +8,7 @@ problema da transformação valores→preços, fronteira distributiva salário-l
 e calibração empírica com dados nacionais (INE) e europeus (**AMECO**, todos os
 países da base).
 
-> Estado: **v1.2.0** — funcional para demonstração,
+> Estado: **v1.3.0** — funcional para demonstração,
 > desenvolvimento metodológico e um artigo académico em `paper/`, com
 > testes automáticos em CI
 > ([![Testes](https://github.com/randsley/MarxKapital/actions/workflows/test.yml/badge.svg)](https://github.com/randsley/MarxKapital/actions/workflows/test.yml))
@@ -402,6 +402,16 @@ paper/main.tex`.
 
 Publicado no Zenodo com DOI próprio, independente do DOI do software:
 [10.5281/zenodo.21705608](https://doi.org/10.5281/zenodo.21705608).
+
+Um documento de trabalho separado, *Rent, Capture or Competition? Testing
+Techno-Feudalism with European Industry Accounts*
+([`paper/technofeudalism/main.tex`](paper/technofeudalism/main.tex)),
+testa o debate entre Durand e Morozov com as transferências de valor entre
+indústrias da UE, o trabalho incorporado nas tabelas europeia e mundial do
+FIGARO e as contas SEC de empresas cotadas nos EUA;
+`paper/technofeudalism/technofeudalism.jl` gera todos os seus números.
+Pré-publicação no Zenodo:
+[10.5281/zenodo.24940582](https://doi.org/10.5281/zenodo.24940582).
 
 ## Licença
 

@@ -6,7 +6,7 @@
 
 Formato baseado em Keep a Changelog. Versionamento semântico.
 
-## [Não publicado]
+## [1.3.0] — 2026-12-07
 
 ### Adicionado
 - `international_labor_values` (`src/value_transfers.jl`): valores-trabalho

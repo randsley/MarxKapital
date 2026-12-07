@@ -2,7 +2,7 @@
 
 *[🇵🇹 Ler em português](PROJECT_STATUS.pt.md)*
 
-Where the project stands at version **1.2.0** (2026-11-13). What is still
+Where the project stands at version **1.3.0** (2026-12-07). What is still
 open, item by item, is in [`docs/LIMITATIONS.md`](LIMITATIONS.md); the
 history of every change is in [`CHANGELOG.md`](../CHANGELOG.md).
 

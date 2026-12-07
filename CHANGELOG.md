@@ -6,7 +6,7 @@
 
 Format based on Keep a Changelog. Semantic versioning.
 
-## [Unreleased]
+## [1.3.0] — 2026-12-07
 
 ### Added
 - `international_labor_values` (`src/value_transfers.jl`): labour values of

@@ -8,7 +8,7 @@ profit, the transformation of values into prices, the wage-profit
 distributive frontier, and empirical calibration with national (Portuguese
 INE) and European (**AMECO**, all countries in the database) data.
 
-> Status: **v1.2.0** — functional for demonstration,
+> Status: **v1.3.0** — functional for demonstration,
 > methodological development, and an academic paper in `paper/`, with
 > automated tests in CI
 > ([![Tests](https://github.com/randsley/MarxKapital/actions/workflows/test.yml/badge.svg)](https://github.com/randsley/MarxKapital/actions/workflows/test.yml))
@@ -402,6 +402,15 @@ investment floor, μ_v) on the EU sectoral panel. Compile with
 
 Published on Zenodo with its own DOI, separate from the software DOI:
 [10.5281/zenodo.21705608](https://doi.org/10.5281/zenodo.21705608).
+
+A separate working paper, *Rent, Capture or Competition? Testing
+Techno-Feudalism with European Industry Accounts*
+([`paper/technofeudalism/main.tex`](paper/technofeudalism/main.tex)),
+tests the Durand–Morozov debate with value transfers between EU industries,
+labour embodied across FIGARO's EU and world tables, and US-listed firms'
+SEC accounts; `paper/technofeudalism/technofeudalism.jl` generates every
+number in it. Preprint on Zenodo:
+[10.5281/zenodo.24940582](https://doi.org/10.5281/zenodo.24940582).
 
 ## License
 
