@@ -1015,7 +1015,12 @@ nacionais, com estes limites:
   inputs de fora da UE continuam a não incorporar trabalho: o Eurostat só
   publica horas para os países da UE, pelo que a variante mundial exige
   outra fonte de horas. As horas em falta em alguns ramos (Estónia,
-  Luxemburgo, Malta, químicos da Suécia) são imputadas a partir da produção. A variante sraffiana (`sraffian_transfers`) constrói a matriz de
+  Luxemburgo, Malta, químicos da Suécia) são imputadas a partir da produção.
+  As transferências entre países (`international_transfers`) usam o valor
+  acrescentado do próprio FIGARO: o lucro é bruto (o FIGARO não tem
+  depreciação) e inclui o rendimento misto, os impostos sobre a produção
+  ficam de fora e a MELT cobre toda a economia, setores não mercantis
+  incluídos. A variante sraffiana (`sraffian_transfers`) constrói a matriz de
   capital `B` atribuindo cada ativo ao ramo que o produz, trata todos os
   bens de capital como produzidos no país e usa a composição por ativos da
   secção quando um ramo não tem a sua. O FIGARO atrasa-se face às revisões

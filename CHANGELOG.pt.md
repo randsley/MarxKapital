@@ -20,6 +20,14 @@ Formato baseado em Keep a Changelog. Versionamento semântico.
   quadro. O quadro em bruto fica em cache fora do repositório; só os
   resultados derivados são incluídos. Os grupos de ramos passam para
   `data/figaro_groups.jl`, partilhado com `data/build_figaro_domestic.jl`.
+  `international_transfers` dá a cada país-ramo o seu subsistema
+  verticalmente integrado através das fronteiras e a transferência
+  `T = lucro − s`, com as horas valorizadas à MELT do país onde são
+  trabalhadas ou a uma MELT única para todo o sistema; a extração traz as
+  duas, para o sistema da UE e para os domésticos.
+- Notebook 19, o trabalho incorporado na UE: valores-trabalho com as
+  cadeias de abastecimento da UE e transferências a MELTs nacionais e à
+  MELT da UE.
 - Documento de trabalho sobre o debate do tecno-feudalismo
   (`paper/technofeudalism/`). `technofeudalism.jl` corre todas as
   especificações do teste das transferências de valor (lucro líquido ou

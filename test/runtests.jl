@@ -1028,6 +1028,32 @@ include(joinpath(@__DIR__, "..", "src", "MarxKapital.jl"))
         @test r0.lambda[1:3] ≈ vec((L[1:3] ./ [100.0, 80, 120])' / (I - Z[1:3, 1:3] ./ [100.0, 80, 120]'))
         @test_throws ArgumentError international_labor_values([90.0 0; 0 10], [50.0, 50], [1.0, 1], ["P", "Q"])
         @test_throws DimensionMismatch international_labor_values(Z, x, L[1:3], o)
+
+        # transfers over the subsystems: W + profit is each column's value added
+        Wv = [30.0, 25, 40, 20]
+        Pv = x .- vec(sum(Z; dims = 1)) .- Wv .- [12.0, 0, 3, 0]   # the rest, after inputs from outside
+        t = international_transfers(Z, x, L, Wv, Pv, o)
+        @test sum(t.L) ≈ sum(L) && sum(t.W) ≈ sum(Wv)
+        @test sum(t.profit) ≈ sum(Pv)
+        @test sum(t.T_own) ≈ 0 atol = 1e-9
+        @test sum(t.T_common) ≈ 0 atol = 1e-9
+        @test t.melt_common ≈ sum(Wv .+ Pv) / sum(L)
+        @test t.melt["P"] ≈ sum(Wv[1:2] .+ Pv[1:2]) / sum(L[1:2])
+        @test t.T_own ≈ t.profit .- (sum(t.melt[c] .* (international_labor_values(Z, x, L, o).embodied[k, :] .* t.y)
+                                         for (k, c) in enumerate(t.countries)) .- t.W)
+        # without trade, own MELTs: transfers net out country by country
+        td = international_transfers(Zd, x, L, Wv, Pv, o)
+        @test sum(td.T_own[1:2]) ≈ 0 atol = 1e-9
+        @test sum(td.T_own[3:4]) ≈ 0 atol = 1e-9
+        # a common MELT moves value towards the country with more value added per hour
+        hi = td.melt["P"] > td.melt["Q"] ? (1:2) : (3:4)
+        @test sum(td.T_common[hi]) > 0
+        @test_throws DimensionMismatch international_transfers(Z, x, L, Wv[1:3], Pv, o)
+        Zn = copy(Z); Zn[2, 3] = 70.0                       # industry 2 sells more than it produces
+        @test_throws ArgumentError international_transfers(Zn, x, L, Wv, Pv, o)
+        tn = international_transfers(Zn, x, L, Wv, Pv, o; allow_negative = true)
+        @test tn.y[2] < 0
+        @test sum(tn.T_own) ≈ 0 atol = 1e-9
     end
 
     @testset "Vertically integrated transfers" begin

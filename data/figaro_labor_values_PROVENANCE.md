@@ -31,7 +31,29 @@ value added and taxes). `figaro_labor_values.csv` holds, by country
   countries;
 - `nonEU_content`, `nonEU_content_domestic`: inputs imported from
   outside the EU (and, for the domestic variant, from other EU
-  countries too), direct and indirect, per unit of output.
+  countries too), direct and indirect, per unit of output;
+- `eu_y`, `dom_y`: net output of the EU and of the domestic system
+  (final use and sales outside the system); negative in
+  50 EU and 0 domestic
+  country-group-years, where inventories were drawn down (sections:
+  B, J58-J60); the
+  identities hold there too, but those subsystems are not quantities
+  of output;
+- `W`, `profit`: FIGARO's compensation of employees (`D1`) and gross
+  operating surplus and mixed income (`B2A3G`), million euros;
+- `eu_L`, `eu_W`, `eu_profit`: hours, wages and profit of the
+  group's vertically integrated subsystem in the EU system (its
+  whole EU supply chain; `international_transfers`), and `eu_s_own`,
+  `eu_s_common` the surplus value the subsystem's hours produce,
+  valued at the MELT of the country where each hour is worked
+  (`(W + profit)/hours`, country by country) or at the EU's;
+- `dom_*`: the same over the domestic system (inputs from other
+  countries outside it).
+
+The transfer of a subsystem is `profit − s`; it sums to zero over
+the EU under either MELT, and country by country in the domestic
+system with own MELTs. Value added is `W + profit`: taxes on
+production are left out.
 
 Inputs from outside the EU carry no labour, because Eurostat
 publishes hours for EU countries only. `figaro_embodied_hours.csv`

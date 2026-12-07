@@ -533,6 +533,59 @@ function international_labor_values(Z::AbstractMatrix, x::AbstractVector, L::Abs
     return (lambda = lam, embodied = emb, countries = countries, foreign = foreign, leak_content = lc, rho = ρ)
 end
 
+"""
+    international_transfers(Z, x, L, W, profit, origin; allow_negative = false)
+
+The value-transfer decomposition over the vertically integrated subsystems
+of an inter-country input-output system. Each country-industry `j`'s
+subsystem carries the hours, wages and profit of its whole supply chain
+inside the system, `q_sub = ((q ./ x)ᵀ (I − A)⁻¹) .* y` with net output
+`y = x − A x`, and produces surplus value valued two ways:
+
+- `s_own`: each hour at the MELT of the country where it is worked,
+  `μ_c = Σ_c (W + profit) / Σ_c L` (the New Interpretation country by
+  country);
+- `s_common`: every hour at the system's MELT, `μ = Σ(W + profit) / ΣL`
+  (an hour is worth the same everywhere: the unequal-exchange reading).
+
+`W` and `profit` (e.g. compensation and gross operating surplus) are flows by
+country-industry; value added is their sum. Returns
+`(y, L, W, profit, s_own, s_common, T_own, T_common, melt, melt_common,
+countries, lambda, foreign)`, all but the MELTs by country-industry (`NaN`
+where `x ≤ 0`), with `T = profit − s`. Both `T`s sum to zero over the
+system. Throws if net output is negative anywhere, unless
+`allow_negative = true` (inventories drawn down can make it negative, e.g. in
+mining; the identities still hold, but that industry's subsystem is not a
+quantity of output).
+"""
+function international_transfers(Z::AbstractMatrix, x::AbstractVector, L::AbstractVector, W::AbstractVector,
+                                 profit::AbstractVector, origin::AbstractVector; allow_negative::Bool = false)
+    n = length(x)
+    length(W) == n && length(profit) == n || throw(DimensionMismatch("W and profit must have length n"))
+    r = international_labor_values(Z, x, L, origin)
+    act = findall(>(0), x)
+    xa = Float64.(x[act])
+    A = Matrix{Float64}(Z[act, act]) ./ xa'
+    y = xa .- A * xa
+    allow_negative || all(>=(-1e-9 * maximum(xa)), y) || throw(ArgumentError("negative net output"))
+    F = lu(I - A')
+    integ(q) = (F \ (Float64.(q[act]) ./ xa)) .* y
+    Ls, Ws, Ps = integ(L), integ(W), integ(profit)
+    o = origin[act]
+    countries = r.countries
+    melt = Dict(c => sum(W[act][o .== c] .+ profit[act][o .== c]) / sum(L[act][o .== c]) for c in countries)
+    melt_common = sum(W[act] .+ profit[act]) / sum(L[act])
+    # hours of each country in each subsystem: embodied per unit × net output
+    Hc = r.embodied[:, act] .* y'
+    s_own = vec(sum(Hc .* [melt[c] for c in countries]; dims = 1)) .- Ws
+    s_common = melt_common .* Ls .- Ws
+    full(v) = (u = fill(NaN, n); u[act] = v; u)
+    return (y = full(y), L = full(Ls), W = full(Ws), profit = full(Ps), s_own = full(s_own),
+            s_common = full(s_common), T_own = full(Ps .- s_own), T_common = full(Ps .- s_common),
+            melt = melt, melt_common = melt_common, countries = countries, lambda = r.lambda,
+            foreign = r.foreign)
+end
+
 # the industry that produces each type of asset, for `capital_by_producer`:
 # buildings and structures by construction, machinery and equipment by
 # manufacturing other than chemicals, cultivated assets by agriculture, R&D by

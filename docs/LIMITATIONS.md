@@ -992,7 +992,11 @@ national accounts, with these limits:
   outside the EU still carry no labour: Eurostat publishes hours for EU
   countries only, so the world variant needs another source of hours.
   Hours missing for a few industries (Estonia, Luxembourg, Malta, Sweden's
-  chemicals) are imputed from output.
+  chemicals) are imputed from output. The transfers across borders
+  (`international_transfers`) use FIGARO's own value added: profit is
+  gross (FIGARO has no depreciation) and includes mixed income, taxes on
+  production are left out, and the MELT covers the whole economy, the
+  non-market sectors included.
   The Sraffian variant (`sraffian_transfers`) builds its capital matrix
   `B` by mapping each asset to the industry that produces it, treats
   every capital good as produced at home, and uses the section's asset

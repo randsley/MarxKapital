@@ -50,7 +50,7 @@ function cached(flow)
     return f
 end
 
-"""Reads one dataflow and adds its years to `T` (year → (Z, leak, va))."""
+"""Reads one dataflow and adds its years to `T` (year → (Z, leak, va, wages, surplus))."""
 function read_flow!(T, file)
     gcode = Dict{String, Union{Nothing, Int}}()       # FIGARO code → group index (memoised)
     gi(code) = get!(() -> (g = group(code); g === nothing ? nothing : GIDX[g]), gcode, code)
@@ -69,11 +69,14 @@ function read_flow!(T, file)
         isempty(f[ov]) && continue
         v = parse(Float64, f[ov])
         y = parse(Int, f[ty])
-        Z, leak, va = get!(() -> (zeros(NC * NG, NC * NG), zeros(NC * NG), zeros(NC * NG)), T, y)
+        Z, leak, va, wages, surplus = get!(() -> (zeros(NC * NG, NC * NG), zeros(NC * NG), zeros(NC * NG),
+                                                   zeros(NC * NG), zeros(NC * NG)), T, y)
         j = (CIDX[dest] - 1) * NG + u
         orig = f[co]
         if orig == "DOM"
             va[j] += v                                  # value added, taxes and adjustments
+            f[ia] == "D1" && (wages[j] += v)            # compensation of employees
+            f[ia] == "B2A3G" && (surplus[j] += v)       # gross operating surplus and mixed income
         elseif haskey(CIDX, orig)
             r = gi(f[ia]); r === nothing && continue
             Z[(CIDX[orig] - 1) * NG + r, j] += v
@@ -156,7 +159,7 @@ function hours(T)
 end
 
 function main()
-    T = Dict{Int, Tuple{Matrix{Float64}, Vector{Float64}, Vector{Float64}}}()
+    T = Dict{Int, NTuple{5, Any}}()
     for flow in FLOWS
         read_flow!(T, cached(flow))
     end
@@ -164,10 +167,14 @@ function main()
     origin = repeat(EU27; inner = NG)
     rows = DataFrame(geo = String[], section = String[], year = Int[], output = Float64[], hours = Float64[],
                      lambda_domestic = Float64[], lambda_eu = Float64[], foreign_share = Float64[],
-                     nonEU_content = Float64[], nonEU_content_domestic = Float64[])
+                     nonEU_content = Float64[], nonEU_content_domestic = Float64[], eu_y = Float64[],
+                     dom_y = Float64[], W = Float64[],
+                     profit = Float64[], eu_L = Float64[], eu_W = Float64[], eu_profit = Float64[],
+                     eu_s_own = Float64[], eu_s_common = Float64[], dom_L = Float64[], dom_W = Float64[],
+                     dom_profit = Float64[], dom_s_own = Float64[], dom_s_common = Float64[])
     emb = Vector{Vector{String}}()
     for y in sort(collect(keys(T)))
-        Z, leak, va = T[y]
+        Z, leak, va, wages, surplus = T[y]
         x = vec(sum(Z; dims = 1)) .+ leak .+ va
         l = H[y]                                        # hours worked (thousand)
         r = international_labor_values(Z, x, l, origin; leak = leak)
@@ -175,14 +182,18 @@ function main()
         same = origin .== permutedims(origin)
         Zd = Z .* same
         rd = international_labor_values(Zd, x, l, origin; leak = leak .+ vec(sum(Z .* .!same; dims = 1)))
+        # transfers over the subsystems, EU-wide and domestic, gross profit
+        te = international_transfers(Z, x, l, wages, surplus, origin; allow_negative = true)
+        td = international_transfers(Zd, x, l, wages, surplus, origin; allow_negative = true)
         for c in EU27, g in GROUPS
             i = idx(c, g)
             x[i] > 0 || continue
             push!(rows, (c, g, y, x[i], l[i], rd.lambda[i], r.lambda[i], r.foreign[i], r.leak_content[i],
-                         rd.leak_content[i]))
+                         rd.leak_content[i], te.y[i], td.y[i], wages[i], surplus[i], te.L[i], te.W[i], te.profit[i], te.s_own[i],
+                         te.s_common[i], td.L[i], td.W[i], td.profit[i], td.s_own[i], td.s_common[i]))
             push!(emb, vcat(c, g, string(y), [@sprintf("%.6g", r.embodied[k, i]) for k in eachindex(r.countries)]))
         end
-        @info "solved" y rho = round(r.rho; digits = 3)
+        @info "solved" y rho = round(r.rho; digits = 3) sumT = (sum(filter(!isnan, te.T_own)), sum(filter(!isnan, te.T_common)))
     end
 
     f6(v) = @sprintf("%.6g", v)
@@ -235,7 +246,29 @@ function main()
           countries;
         - `nonEU_content`, `nonEU_content_domestic`: inputs imported from
           outside the EU (and, for the domestic variant, from other EU
-          countries too), direct and indirect, per unit of output.
+          countries too), direct and indirect, per unit of output;
+        - `eu_y`, `dom_y`: net output of the EU and of the domestic system
+          (final use and sales outside the system); negative in
+          $(count(<(0), rows.eu_y)) EU and $(count(<(0), rows.dom_y)) domestic
+          country-group-years, where inventories were drawn down (sections:
+          $(join(sort(unique(rows.section[(rows.eu_y .< 0) .| (rows.dom_y .< 0)])), ", "))); the
+          identities hold there too, but those subsystems are not quantities
+          of output;
+        - `W`, `profit`: FIGARO's compensation of employees (`D1`) and gross
+          operating surplus and mixed income (`B2A3G`), million euros;
+        - `eu_L`, `eu_W`, `eu_profit`: hours, wages and profit of the
+          group's vertically integrated subsystem in the EU system (its
+          whole EU supply chain; `international_transfers`), and `eu_s_own`,
+          `eu_s_common` the surplus value the subsystem's hours produce,
+          valued at the MELT of the country where each hour is worked
+          (`(W + profit)/hours`, country by country) or at the EU's;
+        - `dom_*`: the same over the domestic system (inputs from other
+          countries outside it).
+
+        The transfer of a subsystem is `profit − s`; it sums to zero over
+        the EU under either MELT, and country by country in the domestic
+        system with own MELTs. Value added is `W + profit`: taxes on
+        production are left out.
 
         Inputs from outside the EU carry no labour, because Eurostat
         publishes hours for EU countries only. `figaro_embodied_hours.csv`

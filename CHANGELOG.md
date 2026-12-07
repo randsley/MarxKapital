@@ -19,7 +19,13 @@ Format based on Keep a Changelog. Semantic versioning.
   2010–2024, next to the domestic labour values of the same table. The raw
   table is cached outside the repository; only derived results are
   committed. The industry groups move to `data/figaro_groups.jl`, shared
-  with `data/build_figaro_domestic.jl`.
+  with `data/build_figaro_domestic.jl`. `international_transfers` gives
+  each country-industry its vertically integrated subsystem across borders
+  and the transfer `T = profit − s` with hours valued at the MELT of the
+  country where they are worked or at one MELT for the whole system; the
+  extract carries both, for the EU and the domestic systems.
+- Notebook 19, labour embodied across the EU: labour values with the EU's
+  supply chains, and transfers at national and EU-wide MELTs.
 - Working paper on the techno-feudalism debate (`paper/technofeudalism/`).
   `technofeudalism.jl` runs every specification of the value-transfer test
   (net or gross profit; capital `K`, `K + V` or tangible; the self-employed
