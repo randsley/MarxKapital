@@ -23,7 +23,8 @@
 # 2010–2022.
 #
 # Needs network the first time (the FIGARO cache of figaro_common.jl, the
-# OECD and ILO APIs). Writes the two CSVs and
+# OECD and ILO APIs) and data/world_price_levels.csv
+# (data/build_world_price_levels.jl), for the subsystems at PPP. Writes the two CSVs and
 # figaro_world_labor_values_PROVENANCE.md next to this file, or into the
 # folder given as the first argument.
 # ============================================================================
@@ -34,19 +35,8 @@ using Printf
 
 const OUT_DIR = isempty(ARGS) ? (@__DIR__) : ARGS[1]
 const YEARS = 2010:2022
-const TIM = ["AR", "AU", "BR", "CA", "CH", "CN", "ID", "IN", "JP", "KR", "MX", "NO", "RU", "SA", "TR", "UK", "US", "ZA"]
-const BALKANS = ["AL", "ME", "MK", "RS"]
 const WORLD = vcat(EU27, TIM, BALKANS, ["WRL_REST"])
 const S = FigaroSystem(WORLD)
-const ISO3 = Dict("AT" => "AUT", "BE" => "BEL", "BG" => "BGR", "CY" => "CYP", "CZ" => "CZE", "DE" => "DEU",
-                  "DK" => "DNK", "EE" => "EST", "EL" => "GRC", "ES" => "ESP", "FI" => "FIN", "FR" => "FRA",
-                  "HR" => "HRV", "HU" => "HUN", "IE" => "IRL", "IT" => "ITA", "LT" => "LTU", "LU" => "LUX",
-                  "LV" => "LVA", "MT" => "MLT", "NL" => "NLD", "PL" => "POL", "PT" => "PRT", "RO" => "ROU",
-                  "SE" => "SWE", "SI" => "SVN", "SK" => "SVK", "AR" => "ARG", "AU" => "AUS", "BR" => "BRA",
-                  "CA" => "CAN", "CH" => "CHE", "CN" => "CHN", "ID" => "IDN", "IN" => "IND", "JP" => "JPN",
-                  "KR" => "KOR", "MX" => "MEX", "NO" => "NOR", "RU" => "RUS", "SA" => "SAU", "TR" => "TUR",
-                  "UK" => "GBR", "US" => "USA", "ZA" => "ZAF", "AL" => "ALB", "ME" => "MNE", "MK" => "MKD",
-                  "RS" => "SRB")
 # the groups of the test from TiM's industries and the ILO's sections
 const TIM_CODE = Dict("J58-J60" => "J58T60", "J62_J63" => "J62_63")
 const SECTIONS = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T"]
@@ -130,7 +120,11 @@ function main()
     rows = DataFrame(geo = String[], section = String[], year = Int[], output = Float64[], hours = Float64[],
                      lambda = Float64[], foreign_share = Float64[], nonEU_share = Float64[], y = Float64[],
                      W = Float64[], profit = Float64[], L_sub = Float64[], W_sub = Float64[],
-                     profit_sub = Float64[], s_own = Float64[], s_common = Float64[])
+                     profit_sub = Float64[], s_own = Float64[], s_common = Float64[],
+                     W_sub_ppp = Float64[], profit_sub_ppp = Float64[], s_common_ppp = Float64[])
+    # price levels (data/build_world_price_levels.jl), to value wages and profit at purchasing-power parities
+    PL = CSV.read(joinpath(@__DIR__, "world_price_levels.csv"), DataFrame)
+    plevel = Dict((r.geo, r.year) => r.price_level for r in eachrow(PL))
     emb = Vector{Vector{String}}()
     origin = repeat(WORLD; inner = NG)
     for y in sort(collect(keys(T)))
@@ -184,13 +178,15 @@ function main()
         any(isnan, h) && error("hours missing in $y")
         r = international_labor_values(Z, x, h, origin)
         t = international_transfers(Z, x, h, wages, surplus, origin; allow_negative = true)
+        pl = [plevel[(c, y)] for c in origin]
+        tp = international_transfers(Z, x, h, wages ./ pl, surplus ./ pl, origin; allow_negative = true)
         eu = in.(r.countries, Ref(Set(EU27)))
         for c in WORLD, g in GROUPS
             i = idx(S, c, g)
             x[i] > 0 || continue
             nonEU = sum(r.embodied[.!eu, i]) / r.lambda[i]
             push!(rows, (c, g, y, x[i], h[i], r.lambda[i], r.foreign[i], nonEU, t.y[i], wages[i], surplus[i],
-                         t.L[i], t.W[i], t.profit[i], t.s_own[i], t.s_common[i]))
+                         t.L[i], t.W[i], t.profit[i], t.s_own[i], t.s_common[i], tp.W[i], tp.profit[i], tp.s_common[i]))
             c in EU27 && push!(emb, vcat(c, g, string(y), [@sprintf("%.6g", r.embodied[k, i]) for k in eachindex(r.countries)]))
         end
         @info "solved" y rho = round(r.rho; digits = 3) sumT = (sum(filter(!isnan, t.T_own)), sum(filter(!isnan, t.T_common)))
@@ -259,7 +255,11 @@ function main()
         `profit`, and the group's vertically integrated subsystem over the
         world (`L_sub`, `W_sub`, `profit_sub`, `s_own` at the MELT of the area
         where each hour is worked, `s_common` at the world's;
-        `international_transfers`). `figaro_world_embodied_hours.csv` splits
+        `international_transfers`), and the same subsystem with every
+        area's wages and profit valued at purchasing-power parities
+        (divided by its price level, `data/world_price_levels.csv`):
+        `W_sub_ppp`, `profit_sub_ppp` and `s_common_ppp` at the world MELT
+        so measured. `figaro_world_embodied_hours.csv` splits
         `lambda` by the area where the hours were worked, for the EU's rows.
         Values are stored to six significant figures.
 

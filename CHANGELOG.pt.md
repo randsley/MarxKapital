@@ -36,6 +36,12 @@ Formato baseado em Keep a Changelog. Versionamento semântico.
   partir de um navegador) e as estimativas modeladas da OIT, e as horas
   por pessoa da OIT. O código de leitura do FIGARO passa para
   `data/figaro_common.jl`.
+- `data/world_price_levels.csv` (`data/build_world_price_levels.jl`): o
+  nível de preços de cada área do quadro mundial do FIGARO, PIB do Banco
+  Mundial a taxas de mercado sobre o PIB em PPC, com o resto do mundo como
+  resíduo. O extrato mundial ganha cada subsistema em PPC (`W_sub_ppp`,
+  `profit_sub_ppp`, `s_common_ppp`), e o notebook 19 e o documento de
+  trabalho apresentam também a MELT mundial em PPC.
 - Documento de trabalho sobre o debate do tecno-feudalismo
   (`paper/technofeudalism/`). `technofeudalism.jl` corre todas as
   especificações do teste das transferências de valor (lucro líquido ou

@@ -8,7 +8,8 @@
 # No network access. Reads data/eurostat_eu_sectors.csv, eurostat_eu_a64.csv,
 # ameco_eu27.csv, figaro_domestic.csv and eurostat_eu_assets.csv (the same as
 # notebooks 15–18), and FIGARO's EU and world systems, figaro_labor_values.csv,
-# figaro_world_labor_values.csv and figaro_world_embodied_hours.csv (notebook 19).
+# figaro_world_labor_values.csv and figaro_world_embodied_hours.csv (notebook 19),
+# with world_price_levels.csv.
 # Writes, in paper/technofeudalism/figures/:
 #   technofeudalism_stats.tex  \newcommand macros for every number in the text
 #   table_robustness.tex       the specification grid
@@ -371,15 +372,17 @@ RE.T_eucommon = RE.eu_profit .- RE.eu_s_common
 RE.T_domcommon = RE.dom_profit .- RE.dom_s_common
 RW.T_own = RW.profit_sub .- RW.s_own
 RW.T_world = RW.profit_sub .- RW.s_common
+RW.T_worldppp = RW.profit_sub_ppp .- RW.s_common_ppp
 X1 = combine(groupby(RE[in.(RE.section, Ref(XIND)), :], [:geo, :section]),
              [:T_direct, :profit] => pshare => :direct, [:T_dom, :dom_profit] => pshare => :dom,
              [:T_eu, :eu_profit] => pshare => :eu, [:T_eucommon, :eu_profit] => pshare => :eucommon)
 X2 = combine(groupby(RW[in.(RW.geo, Ref(EUX)) .& in.(RW.section, Ref(XIND)), :], [:geo, :section]),
-             [:T_own, :profit_sub] => pshare => :world, [:T_world, :profit_sub] => pshare => :worldcommon)
+             [:T_own, :profit_sub] => pshare => :world, [:T_world, :profit_sub] => pshare => :worldcommon,
+             [:T_worldppp, :profit_sub_ppp] => pshare => :worldppp)
 X = innerjoin(X1, X2, on = [:geo, :section])
 xj = X[X.section .== "J62_J63", :]
 for (lab, c) in [("Direct", :direct), ("Domestic", :dom), ("EU", :eu), ("World", :world),
-                 ("EUMELT", :eucommon), ("WorldMELT", :worldcommon)]
+                 ("EUMELT", :eucommon), ("WorldMELT", :worldcommon), ("WorldPPP", :worldppp)]
     record!("TFX$(lab)IT", num(median(xj[!, c])))
     record!("TFX$(lab)ITPositive", string(count(>(0), xj[!, c])))
 end
@@ -393,16 +396,31 @@ C1 = combine(groupby(RE, :geo), [:W, :profit, :hours] => ((w, p, h) -> sum(w .+ 
              [:T_eucommon, :T_domcommon, :profit] => ((a, b, p) -> 100 * (sum(a) - sum(b)) / sum(p)) => :regroup)
 record!("TFCorPlace", num(cor(C1.va_h, C1.place); d = 2))
 record!("TFCorRegroup", num(cor(C1.va_h, C1.regroup); d = 2))
-mw = combine(groupby(RW, :year), [:W, :profit, :hours] => ((w, p, h) -> sum(w .+ p) / sum(h)) => :mu)
+# the same at purchasing-power parities: each area's euros over its price level (data/world_price_levels.csv)
+PLV = CSV.read(joinpath(DATA, "world_price_levels.csv"), DataFrame)
+VINTAGE["prices"] = vintage("world_price_levels_PROVENANCE.md")
+RW2 = innerjoin(RW, PLV[:, [:geo, :year, :price_level]], on = [:geo, :year])
+RW2.va = RW2.W .+ RW2.profit
+RW2.va_ppp = RW2.va ./ RW2.price_level
+RW2.profit_ppp = RW2.profit ./ RW2.price_level
+mw = combine(groupby(RW2, :year), [:va, :hours] => ((v, h) -> sum(v) / sum(h)) => :mu,
+             [:va_ppp, :hours] => ((v, h) -> sum(v) / sum(h)) => :mu_ppp)
 record!("TFWorldMELT", num(1000 * median(mw.mu)))
-RW2 = innerjoin(RW, mw, on = :year)
+record!("TFWorldMELTPPP", num(1000 * median(mw.mu_ppp)))
+RW2 = innerjoin(RW2, mw, on = :year)
 RW2.region = [g in EUX ? "EU" : g for g in RW2.geo]
-P2 = combine(groupby(RW2, :region), [:W, :profit, :hours, :mu] => ((w, p, h, u) -> 100 * sum(w .+ p .- u .* h) / sum(p)) => :place,
-             [:W, :profit, :hours] => ((w, p, h) -> 1000 * sum(w .+ p) / sum(h)) => :va_h)
+P2 = combine(groupby(RW2, :region),
+             [:va, :hours, :mu, :profit] => ((v, h, u, p) -> 100 * sum(v .- u .* h) / sum(p)) => :place,
+             [:va_ppp, :hours, :mu_ppp, :profit_ppp] => ((v, h, u, p) -> 100 * sum(v .- u .* h) / sum(p)) => :place_ppp,
+             [:va, :hours] => ((v, h) -> 1000 * sum(v) / sum(h)) => :va_h,
+             [:va_ppp, :hours] => ((v, h) -> 1000 * sum(v) / sum(h)) => :va_h_ppp)
 for (lab, g) in [("EU", "EU"), ("US", "US"), ("China", "CN"), ("India", "IN")]
     record!("TFPlace$lab", num(P2.place[P2.region .== g][1]))
+    record!("TFPlace$(lab)PPP", num(P2.place_ppp[P2.region .== g][1]))
     record!("TFValueHour$lab", num(P2.va_h[P2.region .== g][1]))
 end
+record!("TFGapMarket", fmt(maximum(P2.va_h) / minimum(P2.va_h); d = 0))
+record!("TFGapPPP", fmt(maximum(P2.va_h_ppp) / minimum(P2.va_h_ppp); d = 0))
 
 # ----------------------------------------------------------------------------
 # outputs

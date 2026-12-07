@@ -12,6 +12,18 @@ const FLOWS = get(ENV, "FIGARO_FLOWS", "") == "" ?
 const CACHE = get(ENV, "FIGARO_CACHE", joinpath(homedir(), ".cache", "marxkapital", "figaro"))
 const EU27 = ["AT", "BE", "BG", "CY", "CZ", "DE", "DK", "EE", "EL", "ES", "FI", "FR", "HR", "HU", "IE", "IT",
               "LT", "LU", "LV", "MT", "NL", "PL", "PT", "RO", "SE", "SI", "SK"]
+# the other countries of FIGARO's world table: those the OECD's Trade in Employment covers, and the Western Balkans
+const TIM = ["AR", "AU", "BR", "CA", "CH", "CN", "ID", "IN", "JP", "KR", "MX", "NO", "RU", "SA", "TR", "UK", "US", "ZA"]
+const BALKANS = ["AL", "ME", "MK", "RS"]
+const ISO3 = Dict("AT" => "AUT", "BE" => "BEL", "BG" => "BGR", "CY" => "CYP", "CZ" => "CZE", "DE" => "DEU",
+                  "DK" => "DNK", "EE" => "EST", "EL" => "GRC", "ES" => "ESP", "FI" => "FIN", "FR" => "FRA",
+                  "HR" => "HRV", "HU" => "HUN", "IE" => "IRL", "IT" => "ITA", "LT" => "LTU", "LU" => "LUX",
+                  "LV" => "LVA", "MT" => "MLT", "NL" => "NLD", "PL" => "POL", "PT" => "PRT", "RO" => "ROU",
+                  "SE" => "SWE", "SI" => "SVN", "SK" => "SVK", "AR" => "ARG", "AU" => "AUS", "BR" => "BRA",
+                  "CA" => "CAN", "CH" => "CHE", "CN" => "CHN", "ID" => "IDN", "IN" => "IND", "JP" => "JPN",
+                  "KR" => "KOR", "MX" => "MEX", "NO" => "NOR", "RU" => "RUS", "SA" => "SAU", "TR" => "TUR",
+                  "UK" => "GBR", "US" => "USA", "ZA" => "ZAF", "AL" => "ALB", "ME" => "MNE", "MK" => "MKD",
+                  "RS" => "SRB")
 const NG = length(GROUPS)
 const GIDX = Dict(g => k for (k, g) in enumerate(GROUPS))
 

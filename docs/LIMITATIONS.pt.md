@@ -1019,7 +1019,11 @@ nacionais, com estes limites:
   Aí, as horas por pessoa são a média do país da OIT em todos os ramos, o
   resto do mundo é um resíduo e a produção é avaliada a taxas de câmbio de
   mercado, o que alarga as diferenças de valor acrescentado por hora que
-  uma MELT comum transforma em transferências. As horas em falta em alguns ramos (Estónia,
+  uma MELT comum transforma em transferências. Em paridades de poder de
+  compra (`data/world_price_levels.csv`, PIB do Banco Mundial a taxas de
+  mercado sobre o PIB em PPC) a diferença estreita de cerca de 55 para 15
+  vezes sem alterar o padrão, e as transferências dos ramos da UE à MELT
+  mundial quase não mudam; o nível de preços é um por país, não por ramo. As horas em falta em alguns ramos (Estónia,
   Luxemburgo, Malta, químicos da Suécia) são imputadas a partir da produção.
   As transferências entre países (`international_transfers`) usam o valor
   acrescentado do próprio FIGARO: o lucro é bruto (o FIGARO não tem

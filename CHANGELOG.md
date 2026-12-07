@@ -34,6 +34,12 @@ Format based on Keep a Changelog. Semantic versioning.
   repository; the OECD's API may need the file saved from a browser) and
   the ILO's modelled estimates, and the ILO's hours per person. The FIGARO
   reading code moves to `data/figaro_common.jl`.
+- `data/world_price_levels.csv` (`data/build_world_price_levels.jl`): the
+  price level of every area of FIGARO's world table, World Bank GDP at
+  market rates over GDP at PPP, the rest of the world as a residual. The
+  world extract gains each subsystem at PPP (`W_sub_ppp`, `profit_sub_ppp`,
+  `s_common_ppp`), and notebook 19 and the working paper report the world
+  MELT at PPP too.
 - Working paper on the techno-feudalism debate (`paper/technofeudalism/`).
   `technofeudalism.jl` runs every specification of the value-transfer test
   (net or gross profit; capital `K`, `K + V` or tangible; the self-employed

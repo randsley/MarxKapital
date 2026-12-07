@@ -996,7 +996,12 @@ national accounts, with these limits:
   less every FIGARO country). There, hours per person are the ILO's
   country average in every industry, the rest of the world is a residual,
   and output is valued at market exchange rates, which widens the gaps in
-  value added per hour that a common MELT turns into transfers.
+  value added per hour that a common MELT turns into transfers. At
+  purchasing-power parities (`data/world_price_levels.csv`, World Bank GDP
+  at market rates over GDP at PPP) the gap narrows from about 55 to 15
+  times without changing the pattern, and EU industries' transfers at the
+  world MELT barely move; the price level is one per country, not per
+  industry.
   Hours missing for a few industries (Estonia, Luxembourg, Malta, Sweden's
   chemicals) are imputed from output. The transfers across borders
   (`international_transfers`) use FIGARO's own value added: profit is

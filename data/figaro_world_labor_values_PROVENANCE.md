@@ -42,7 +42,11 @@ compensation `W` and gross operating surplus and mixed income
 `profit`, and the group's vertically integrated subsystem over the
 world (`L_sub`, `W_sub`, `profit_sub`, `s_own` at the MELT of the area
 where each hour is worked, `s_common` at the world's;
-`international_transfers`). `figaro_world_embodied_hours.csv` splits
+`international_transfers`), and the same subsystem with every
+area's wages and profit valued at purchasing-power parities
+(divided by its price level, `data/world_price_levels.csv`):
+`W_sub_ppp`, `profit_sub_ppp` and `s_common_ppp` at the world MELT
+so measured. `figaro_world_embodied_hours.csv` splits
 `lambda` by the area where the hours were worked, for the EU's rows.
 Values are stored to six significant figures.
 
