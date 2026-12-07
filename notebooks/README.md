@@ -2,7 +2,7 @@
 
 Worked examples of MarxKapital in two formats:
 
-- **`jupyter/`**: sixteen narrative notebooks, committed with their outputs, so they can be read on GitHub without running anything.
+- **`jupyter/`**: seventeen narrative notebooks, committed with their outputs, so they can be read on GitHub without running anything.
 - **`pluto/`**: three interactive [Pluto](https://plutojl.org) notebooks with sliders, which recompute as you change the parameters.
 
 Everything runs offline. Notebooks 1–6 and the Pluto notebooks use the synthetic defaults; notebooks 7 and 8 use real AMECO data from a static extract, `data/ameco_eu27.csv` (rebuild it with `julia data/build_ameco_eu.jl`, which needs network; provenance in `data/ameco_eu27_PROVENANCE.md`), and notebooks 9–14 real Eurostat sectoral accounts (Portugal; 26 EU countries) from `data/eurostat_eu_sectors.csv` (26 EU countries; `julia data/build_eurostat_sectors.jl`; provenance in `data/eurostat_eu_sectors_PROVENANCE.md`). The prose and the MarxKapital API are both in English.
@@ -27,6 +27,7 @@ Everything runs offline. Notebooks 1–6 and the Pluto notebooks use the synthet
 | [14_variable_capital_mobility_and_tssi_dynamics](jupyter/14_variable_capital_mobility_and_tssi_dynamics.ipynb) | **Real data.** The mobility of variable capital `μ_v` estimated on the EU panel (≈ 0.02–0.07), 33 times below the Hopf point of Portugal's calibrated economy, so the accumulation cycles are outside the empirical range; and accumulation driven by profit rates on capital at historical cost (TSSI), which here barely changes balanced growth or the response to a price shock |
 | [15_value_transfers_and_rent](jupyter/15_value_transfers_and_rent.ipynb) | **Real data.** A test of techno-feudalism: surplus value produced against profit appropriated in the market sectors of 26 EU countries, split into a capital-intensity transfer and a residual rent; whether section J earns a rent that is large, rising and persistent; why the transfer depends on how skilled labour is counted and the rent doesn't |
 | [16_rent_at_the_industry_level](jupyter/16_rent_at_the_industry_level.ipynb) | **Real data.** The test of notebook 15 with section J split into publishing, telecommunications and IT and information services (16 countries, `data/eurostat_eu_a64.csv`): IT services earn a sizeable rent on capital where telecoms earn less than the average, but much of it is self-employed labour income, it has been falling since 2000, and it is no more persistent than other industries'; chemicals as a control |
+| [17_investment_and_intangibles](jupyter/17_investment_and_intangibles.ipynb) | **Real data.** Durand's net-investment series from AMECO, then the market sectors' net investment split between tangible assets and intellectual property (Eurostat): the decline is a fall in tangible investment that intangibles don't offset, but IT services, the industry with a rent, invest more, and across industries rent and investment are unrelated |
 
 ## Pluto
 

@@ -20,6 +20,17 @@ Format based on Keep a Changelog. Semantic versioning.
   weights hours by relative wages (complex labour reduced to simple), which
   gives an equal rate of surplus value, `s = W·ΣΠ/ΣW`; `rent` is the same
   either way. `Σ T = 0` and `Σ rent = 0` in every country-year (tested).
+- Net investment (`src/value_transfers.jl`): `compute_net_investment_ratio`
+  (Durand's aggregate, `(GFCF − CFC)/(GDP − CFC)`, from the AMECO extract)
+  and `compute_net_investment`/`net_investment_by_country` (net investment
+  by section, split between intellectual property, measured from the IPP
+  stock, and tangible assets, with the implied IPP depreciation as a
+  check). Notebook 17, *Investment and intangibles*: the market sectors'
+  net investment fell from 4.0% of net value added in 2000–07 to 2.1% in
+  2015–23, all of it tangible; net IPP investment stayed below one point
+  while gross IPP investment rose from 5% to 7%. IT and information
+  services invest more than before, and across industries rent and net
+  investment are unrelated.
 - Intangibles: `compute_value_transfers(...; capital = :K_tangible)`
   measures rent against the net capital stock less intellectual property
   products. `data/eurostat_eu_sectors.csv` gains the optional columns

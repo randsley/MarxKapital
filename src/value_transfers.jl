@@ -274,3 +274,120 @@ function split_sections(sectors::AbstractDataFrame, a64::AbstractDataFrame;
     end
     return (data = out, years = years_kept, dropped = dropped)
 end
+
+"""
+    compute_net_investment_ratio(ameco; countries = nothing)
+
+Durand's aggregate investment series from an AMECO extract with columns
+`country, year, GFCF, CFC, GDP_current` (as in `data/ameco_eu27.csv`): net
+fixed capital formation over net domestic product, `(GFCF − CFC)/(GDP − CFC)`,
+per country and year, for the total economy (the extract has no private
+split). Rows with a value missing are skipped. Returns `country, year,
+net_investment, net_output, ratio`.
+"""
+function compute_net_investment_ratio(ameco::AbstractDataFrame; countries = nothing)
+    for c in (:country, :year, :GFCF, :CFC, :GDP_current)
+        string(c) in names(ameco) || throw(ArgumentError("the extract has no column $c"))
+    end
+    d = ameco[.!ismissing.(ameco.GFCF) .& .!ismissing.(ameco.CFC) .& .!ismissing.(ameco.GDP_current), :]
+    countries === nothing || (d = d[in.(String.(d.country), Ref(String.(collect(countries)))), :])
+    out = DataFrame(country = String.(d.country), year = Int.(d.year),
+                    net_investment = Float64.(d.GFCF .- d.CFC), net_output = Float64.(d.GDP_current .- d.CFC))
+    out.ratio = out.net_investment ./ out.net_output
+    return sort!(out, [:country, :year])
+end
+
+"""
+    compute_net_investment(raw; sections, countries = nothing)
+
+Net investment by country, section and year, total and split between
+intellectual property products (IPP: software and databases, R&D, other
+IPP) and tangible assets, from a sectoral extract with the columns of
+`data/eurostat_eu_sectors.csv`: `GVA, CFC, GFCF, GFCF_IPP, capital_stock,
+capital_pyr, capital_IPP, capital_IPP_pyr` (plus `geo`).
+
+The total is the flow, `net_investment = GFCF − CFC`. Eurostat no longer
+publishes consumption of fixed capital by asset, so the IPP part comes from
+the IPP stock: the end-of-year stock at the previous year's prices less
+the stock a year earlier, `K_pyrₜ − Kₜ₋₁`, is net investment in volume
+(with any other change in volume) at the prices of t−1, revalued to the
+prices of t by `Kₜ/K_pyrₜ`. Tangible net investment is the total less the
+IPP part, and `CFC_IPP = GFCF_IPP − net_investment_IPP` is the IPP
+depreciation this implies (`delta_IPP` = that over the IPP stock a year
+earlier, a plausibility check: a rate of roughly 0.15–0.45 is what
+software and R&D lives give). `net_investment_stock` is the total measured
+from the stocks in the same way, as a check on the flow (they differ by
+other changes in volume and by revisions that break the stock series).
+
+Returns, from the second year of each country-section, `geo, section,
+year, NVA` (net value added `GVA − CFC`), `net_investment,
+net_investment_IPP, net_investment_tangible, net_investment_stock,
+GFCF_IPP, CFC_IPP, delta_IPP`, and the ratios to `NVA` `ratio`,
+`ratio_IPP`, `ratio_tangible`, `ratio_stock`. A missing value leaves
+`missing` in the columns it enters. Aggregate with
+`net_investment_by_country`.
+"""
+function compute_net_investment(raw::AbstractDataFrame; sections, countries = nothing)
+    vals = (:GVA, :CFC, :GFCF, :GFCF_IPP, :capital_stock, :capital_pyr, :capital_IPP, :capital_IPP_pyr)
+    for c in (:section, :year, vals...)
+        string(c) in names(raw) || throw(ArgumentError("the extract has no column $c"))
+    end
+    secs = String.(collect(sections))
+    isempty(secs) && throw(ArgumentError("no sections"))
+    geo = "geo" in names(raw) ? String.(raw.geo) : fill("", nrow(raw))
+    keep = in.(String.(raw.section), Ref(secs)) .& (countries === nothing ? trues(nrow(raw)) :
+                                                     in.(geo, Ref(String.(collect(countries)))))
+    d = DataFrame(geo = geo[keep], section = String.(raw.section[keep]), year = Int.(raw.year[keep]))
+    for c in vals
+        d[!, c] = Union{Missing, Float64}[ismissing(x) ? missing : Float64(x) for x in raw[keep, c]]
+    end
+    prev = Dict((r.geo, r.section, r.year) => r for r in eachrow(d))
+    stockinv(K, Kpyr, Kprev) = (ismissing(K) || ismissing(Kpyr) || ismissing(Kprev) || Kpyr == 0) ? missing :
+                               (Kpyr - Kprev) * K / Kpyr
+    T = Union{Missing, Float64}
+    out = DataFrame(geo = String[], section = String[], year = Int[], NVA = T[], net_investment = T[],
+                    net_investment_IPP = T[], net_investment_tangible = T[], net_investment_stock = T[],
+                    GFCF_IPP = T[], CFC_IPP = T[], delta_IPP = T[])
+    for r in eachrow(sort(d, [:geo, :section, :year]))
+        p = get(prev, (r.geo, r.section, r.year - 1), nothing)
+        p === nothing && continue
+        ni = r.GFCF - r.CFC
+        nip = stockinv(r.capital_IPP, r.capital_IPP_pyr, p.capital_IPP)
+        cfcp = r.GFCF_IPP - nip
+        δ = (ismissing(cfcp) || ismissing(p.capital_IPP) || p.capital_IPP <= 0) ? missing : cfcp / p.capital_IPP
+        push!(out, (r.geo, r.section, r.year, r.GVA - r.CFC, ni, nip, ni - nip,
+                    stockinv(r.capital_stock, r.capital_pyr, p.capital_stock), r.GFCF_IPP, cfcp, δ))
+    end
+    out.ratio = out.net_investment ./ out.NVA
+    out.ratio_IPP = out.net_investment_IPP ./ out.NVA
+    out.ratio_tangible = out.net_investment_tangible ./ out.NVA
+    out.ratio_stock = out.net_investment_stock ./ out.NVA
+    return out
+end
+
+"""
+    net_investment_by_country(N; check = false)
+
+Sums the result of `compute_net_investment` over sections, per country and
+year, keeping only country-years with the flows and the IPP split present
+in every section (with `check = true`, also the stock-based total), and
+returns `geo, year, NVA, net_investment, net_investment_IPP,
+net_investment_tangible, net_investment_stock, GFCF_IPP` and the ratios to
+`NVA` `ratio, ratio_IPP, ratio_tangible, ratio_stock, ratio_GFCF_IPP`
+(`net_investment_stock` and `ratio_stock` are `missing` where a section
+lacks them and `check = false`).
+"""
+function net_investment_by_country(N::AbstractDataFrame; check::Bool = false)
+    need = [:NVA, :net_investment, :net_investment_IPP, :net_investment_tangible, :GFCF_IPP]
+    check && push!(need, :net_investment_stock)
+    s(x) = any(ismissing, x) ? missing : sum(x)
+    A = combine(groupby(N, [:geo, :year]),
+                (c => s => c for c in vcat(need, check ? Symbol[] : [:net_investment_stock]))...)
+    A = dropmissing(A, need)
+    A.ratio = A.net_investment ./ A.NVA
+    A.ratio_IPP = A.net_investment_IPP ./ A.NVA
+    A.ratio_tangible = A.net_investment_tangible ./ A.NVA
+    A.ratio_stock = A.net_investment_stock ./ A.NVA
+    A.ratio_GFCF_IPP = A.GFCF_IPP ./ A.NVA
+    return sort!(A, [:geo, :year])
+end

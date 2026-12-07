@@ -997,6 +997,42 @@ include(joinpath(@__DIR__, "..", "src", "MarxKapital.jl"))
         @test_throws ArgumentError split_sections(sec, a64; require = [:employment])
     end
 
+    @testset "Net investment" begin
+        am = DataFrame(country = ["X", "X", "Y"], year = [2000, 2001, 2000], GFCF = [30.0, 25, missing],
+                       CFC = [20.0, 20, 5], GDP_current = [120.0, 140, 50])
+        R = compute_net_investment_ratio(am)
+        @test R.country == ["X", "X"] && R.ratio ≈ [10 / 100, 5 / 120]
+        @test nrow(compute_net_investment_ratio(am; countries = ["Y"])) == 0
+        @test_throws ArgumentError compute_net_investment_ratio(select(am, Not(:CFC)))
+
+        # by hand: J's IPP stock goes from 40 to 50 at 2000's prices (55 at 2001's), so net IPP
+        # investment is 10 at 2000's prices, revalued by 55/50; the total from the flows
+        raw = DataFrame(geo = ["A", "A", "A", "A"], section = ["J", "J", "C", "C"], year = [2000, 2001, 2000, 2001],
+                        GVA = [50.0, 60, 80, 90], CFC = [10.0, 12, 20, 22], GFCF = [15.0, 20, 25, 30],
+                        GFCF_IPP = [5.0, 14, 2, 3],
+                        capital_stock = [100.0, 121, 200, 210], capital_pyr = [missing, 110, missing, 205],
+                        capital_IPP = [40.0, 55, 10, 12], capital_IPP_pyr = [missing, 50, missing, 11])
+        N = compute_net_investment(raw; sections = ["J", "C"])
+        j = N[N.section .== "J", :]
+        @test nrow(N) == 2 && j.year == [2001] && j.NVA ≈ [48] && j.net_investment ≈ [8]
+        @test j.net_investment_IPP ≈ [11] && j.net_investment_tangible ≈ [-3]
+        @test j.net_investment_stock ≈ [10 * 121 / 110]
+        @test j.CFC_IPP ≈ [3] && j.delta_IPP ≈ [3 / 40]
+        @test j.ratio ≈ [8 / 48] && j.ratio_tangible ≈ [-3 / 48] && j.ratio_IPP .+ j.ratio_tangible ≈ j.ratio
+        A = net_investment_by_country(N; check = true)
+        @test nrow(A) == 1 && A.NVA ≈ [48 + 68] && A.ratio ≈ [(8 + 8) / 116]
+        @test A.ratio_IPP .+ A.ratio_tangible ≈ A.ratio && A.ratio_GFCF_IPP ≈ [17 / 116]
+        raw.capital_pyr[4] = missing
+        N2 = compute_net_investment(raw; sections = ["J", "C"])
+        @test nrow(net_investment_by_country(N2)) == 1 && ismissing(net_investment_by_country(N2).ratio_stock[1])
+        @test nrow(net_investment_by_country(N2; check = true)) == 0
+        raw.capital_IPP_pyr[4] = missing
+        @test nrow(net_investment_by_country(compute_net_investment(raw; sections = ["J", "C"]))) == 0
+        @test nrow(compute_net_investment(raw; sections = ["J"], countries = ["B"])) == 0
+        @test_throws ArgumentError compute_net_investment(select(raw, Not(:GFCF_IPP)); sections = ["J"])
+        @test_throws ArgumentError compute_net_investment(raw; sections = String[])
+    end
+
     @testset "Persistence: groups, jackknife, bootstrap" begin
         @test half_life(0.5) ≈ 1 && half_life(0.25) ≈ 0.5
         @test half_life(1.0) == Inf && half_life(-0.2) == 0.0

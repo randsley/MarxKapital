@@ -21,6 +21,19 @@ Formato baseado em Keep a Changelog. Versionamento semântico.
   (trabalho complexo reduzido a simples), o que dá uma taxa de mais-valia
   igual, `s = W·ΣΠ/ΣW`; `rent` é igual nos dois casos. `Σ T = 0` e
   `Σ rent = 0` em cada país-ano (testado).
+- Investimento líquido (`src/value_transfers.jl`):
+  `compute_net_investment_ratio` (o agregado de Durand,
+  `(GFCF − CFC)/(GDP − CFC)`, a partir do extrato AMECO) e
+  `compute_net_investment`/`net_investment_by_country` (investimento
+  líquido por secção, dividido entre propriedade intelectual, medida a
+  partir do stock de PPI, e ativos tangíveis, com a depreciação de PPI
+  implícita como verificação). Notebook 17, *Investment and intangibles*:
+  o investimento líquido dos setores mercantis caiu de 4,0% do valor
+  acrescentado líquido em 2000–07 para 2,1% em 2015–23, todo ele
+  tangível; o investimento líquido em PPI ficou abaixo de um ponto,
+  enquanto o bruto subiu de 5% para 7%. As atividades de informática e
+  serviços de informação investem mais do que antes e, entre ramos, renda
+  e investimento líquido não estão relacionados.
 - Intangíveis: `compute_value_transfers(...; capital = :K_tangible)` mede
   a renda face ao stock líquido de capital sem os produtos de propriedade
   intelectual. `data/eurostat_eu_sectors.csv` ganha as colunas opcionais
