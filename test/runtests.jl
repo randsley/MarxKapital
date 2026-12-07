@@ -997,6 +997,39 @@ include(joinpath(@__DIR__, "..", "src", "MarxKapital.jl"))
         @test_throws ArgumentError split_sections(sec, a64; require = [:employment])
     end
 
+    @testset "International labour values" begin
+        # two countries × two industries; country 2 sells inputs to country 1
+        x = [100.0, 80, 120, 60]
+        Z = [10 20 0 0; 5 10 0 0; 15 0 20 10; 0 8 6 5.0]
+        L = [50.0, 40, 90, 30]                              # hours worked
+        o = ["P", "P", "Q", "Q"]
+        r = international_labor_values(Z, x, L, o; leak = [12.0, 0, 3, 0])
+        A = Z ./ x'
+        λ = vec((L ./ x)' / (I - A))
+        @test r.lambda ≈ λ
+        @test vec(r.lambda' * (I - A)) ≈ L ./ x
+        @test r.lambda' * (x .- A * x) ≈ sum(L)              # net output embodies all the hours worked
+        @test vec(sum(r.embodied; dims = 1)) ≈ r.lambda
+        @test r.countries == ["P", "Q"]
+        @test all(r.foreign[1:2] .> 0)                     # P's inputs from Q carry Q's hours
+        @test all(abs.(r.foreign[3:4]) .< 1e-12)           # Q buys nothing from P
+        @test r.embodied[1, 3:4] ≈ [0.0, 0.0] atol = 1e-12
+        @test r.leak_content ≈ vec(([12.0, 0, 3, 0] ./ x)' / (I - A))
+        @test r.rho < 1
+        # without trade each country's λ is its domestic one
+        Zd = copy(Z); Zd[3:4, 1:2] .= 0
+        rd = international_labor_values(Zd, x, L, o)
+        @test rd.lambda[1:2] ≈ vec((L[1:2] ./ x[1:2])' / (I - Zd[1:2, 1:2] ./ x[1:2]'))
+        @test all(abs.(rd.foreign) .< 1e-12)
+        @test all(isnan, rd.leak_content)
+        # an industry without output drops out
+        r0 = international_labor_values(Z, [100.0, 80, 120, 0], L, o)
+        @test isnan(r0.lambda[4]) && isnan(r0.foreign[4])
+        @test r0.lambda[1:3] ≈ vec((L[1:3] ./ [100.0, 80, 120])' / (I - Z[1:3, 1:3] ./ [100.0, 80, 120]'))
+        @test_throws ArgumentError international_labor_values([90.0 0; 0 10], [50.0, 50], [1.0, 1], ["P", "Q"])
+        @test_throws DimensionMismatch international_labor_values(Z, x, L[1:3], o)
+    end
+
     @testset "Vertically integrated transfers" begin
         # two sectors: A = [0 0.125; 0.5 0], x = [100, 80]
         io = DataFrame(geo = ["Z", "Z", "Z"], year = [2001, 2001, 2001], row = ["A", "B", "P1"],

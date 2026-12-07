@@ -19,6 +19,8 @@ data/*.xlsx
 !data/euklems_capital_shares.csv
 !data/figaro_domestic.csv
 !data/eurostat_eu_assets.csv
+!data/figaro_labor_values.csv
+!data/figaro_embodied_hours.csv
 
 # Saídas / gráficos
 *.png

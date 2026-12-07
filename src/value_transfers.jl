@@ -485,6 +485,54 @@ function vertically_integrate(V::AbstractDataFrame, io::AbstractDataFrame)
     return (data = out, problems = problems)
 end
 
+"""
+    international_labor_values(Z, x, L, origin; leak = nothing)
+
+Labour values of an inter-country input-output system: `λ` solves
+`λ(I − A) = l` with `A = Z ./ x'` and `l = L ./ x` over every
+country-industry of the table (`Z[i, j]` inputs from country-industry `i` to
+`j`, `x` gross output, `L` hours worked), so inputs bought from another
+country carry that country's labour. `λ` is in hours per unit of output. `origin[i]` is the country of row/column `i`. Inputs from outside the
+system (rows not in `Z`, e.g. imports from outside the EU) carry no labour:
+they enter only through `x`.
+
+Returns `(lambda, embodied, countries, foreign, leak_content, rho)`:
+`embodied[c, j]` is the hours of country `countries[c]` embodied in a unit of
+`j`'s output (columns sum to `lambda`); `foreign[j]` is the share of
+`lambda[j]` worked outside `origin[j]`; with `leak` (a vector, inputs from
+outside the system by column), `leak_content[j]` is those inputs, direct and
+indirect, per unit of `j`'s output (`NaN`s without it). Industries with
+`x[j] ≤ 0` are dropped from the system and get `NaN`. Throws if the
+spectral radius of `A` is not below 1.
+"""
+function international_labor_values(Z::AbstractMatrix, x::AbstractVector, L::AbstractVector,
+                                    origin::AbstractVector; leak = nothing)
+    n = length(x)
+    size(Z) == (n, n) && length(L) == n && length(origin) == n ||
+        throw(DimensionMismatch("Z must be n×n and x, L, origin of length n"))
+    act = findall(>(0), x)
+    A = Matrix{Float64}(Z[act, act]) ./ Float64.(x[act])'
+    ρ = maximum(abs, eigvals(A))
+    ρ < 1 || throw(ArgumentError("spectral radius of A is $(round(ρ; digits = 4)) ≥ 1"))
+    F = lu(I - A')
+    countries = sort(unique(origin))
+    o = origin[act]
+    # one right-hand side per country of origin: its hours, zero elsewhere
+    l = Float64.(L[act]) ./ Float64.(x[act])
+    Lc = hcat([l .* (o .== c) for c in countries]...)
+    E = F \ Lc                                           # (industries × countries)
+    lam = fill(NaN, n); lam[act] = vec(sum(E; dims = 2))
+    emb = fill(NaN, length(countries), n); emb[:, act] = E'
+    own = [E[k, findfirst(==(o[k]), countries)] for k in eachindex(act)]
+    foreign = fill(NaN, n); foreign[act] = 1 .- own ./ lam[act]
+    lc = fill(NaN, n)
+    if leak !== nothing
+        length(leak) == n || throw(DimensionMismatch("leak must have length n"))
+        lc[act] = F \ (Float64.(leak[act]) ./ Float64.(x[act]))
+    end
+    return (lambda = lam, embodied = emb, countries = countries, foreign = foreign, leak_content = lc, rho = ρ)
+end
+
 # the industry that produces each type of asset, for `capital_by_producer`:
 # buildings and structures by construction, machinery and equipment by
 # manufacturing other than chemicals, cultivated assets by agriculture, R&D by

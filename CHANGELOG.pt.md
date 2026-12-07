@@ -9,6 +9,17 @@ Formato baseado em Keep a Changelog. Versionamento semântico.
 ## [Não publicado]
 
 ### Adicionado
+- `international_labor_values` (`src/value_transfers.jl`): valores-trabalho
+  de um sistema input-output entre países, `λ(I − A) = l`, com as horas de
+  cada país de origem incorporadas numa unidade de produção, a parte
+  estrangeira do trabalho e o conteúdo em inputs de fora do sistema. A
+  extração estática `data/figaro_labor_values.csv` (com
+  `data/figaro_embodied_hours.csv`; `data/build_figaro_labor_values.jl`)
+  aplica-a ao quadro completo da UE do FIGARO, 27 países × 23 grupos de
+  ramos, 2010–2024, ao lado dos valores-trabalho domésticos do mesmo
+  quadro. O quadro em bruto fica em cache fora do repositório; só os
+  resultados derivados são incluídos. Os grupos de ramos passam para
+  `data/figaro_groups.jl`, partilhado com `data/build_figaro_domestic.jl`.
 - Documento de trabalho sobre o debate do tecno-feudalismo
   (`paper/technofeudalism/`). `technofeudalism.jl` corre todas as
   especificações do teste das transferências de valor (lucro líquido ou

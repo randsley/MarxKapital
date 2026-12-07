@@ -1009,9 +1009,13 @@ nacionais, com estes limites:
 - **Referências.** A variante verticalmente integrada
   (`vertically_integrate`) usa os quadros domésticos do FIGARO e trata os
   inputs importados, e os dos setores não mercantis, como custos de fora
-  do sistema; o trabalho incorporado no estrangeiro (a variante entre
-  países) exigiria o quadro mundial completo e as horas de todos os seus
-  países. A variante sraffiana (`sraffian_transfers`) constrói a matriz de
+  do sistema. Os valores-trabalho entre países
+  (`international_labor_values`, `data/figaro_labor_values.csv`) contam o
+  trabalho incorporado nos inputs vindos de outros países da UE, mas os
+  inputs de fora da UE continuam a não incorporar trabalho: o Eurostat só
+  publica horas para os países da UE, pelo que a variante mundial exige
+  outra fonte de horas. As horas em falta em alguns ramos (Estónia,
+  Luxemburgo, Malta, químicos da Suécia) são imputadas a partir da produção. A variante sraffiana (`sraffian_transfers`) constrói a matriz de
   capital `B` atribuindo cada ativo ao ramo que o produz, trata todos os
   bens de capital como produzidos no país e usa a composição por ativos da
   secção quando um ramo não tem a sua. O FIGARO atrasa-se face às revisões

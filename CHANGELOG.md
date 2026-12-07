@@ -9,6 +9,17 @@ Format based on Keep a Changelog. Semantic versioning.
 ## [Unreleased]
 
 ### Added
+- `international_labor_values` (`src/value_transfers.jl`): labour values of
+  an inter-country input-output system, `λ(I − A) = l`, with the hours of
+  each country of origin embodied in a unit of output, the foreign share of
+  labour and the content of inputs from outside the system. The static
+  extract `data/figaro_labor_values.csv` (with
+  `data/figaro_embodied_hours.csv`; `data/build_figaro_labor_values.jl`)
+  applies it to FIGARO's whole EU table, 27 countries × 23 industry groups,
+  2010–2024, next to the domestic labour values of the same table. The raw
+  table is cached outside the repository; only derived results are
+  committed. The industry groups move to `data/figaro_groups.jl`, shared
+  with `data/build_figaro_domestic.jl`.
 - Working paper on the techno-feudalism debate (`paper/technofeudalism/`).
   `technofeudalism.jl` runs every specification of the value-transfer test
   (net or gross profit; capital `K`, `K + V` or tangible; the self-employed

@@ -986,8 +986,13 @@ national accounts, with these limits:
 - **Benchmarks.** The vertically integrated variant
   (`vertically_integrate`) uses FIGARO's domestic tables and treats
   imported inputs, and inputs from the non-market sectors, as costs from
-  outside the system; labour embodied abroad (the inter-country variant)
-  would need the whole world table and hours for every country in it.
+  outside the system. The inter-country labour values
+  (`international_labor_values`, `data/figaro_labor_values.csv`) count
+  the labour embodied in inputs from other EU countries, but inputs from
+  outside the EU still carry no labour: Eurostat publishes hours for EU
+  countries only, so the world variant needs another source of hours.
+  Hours missing for a few industries (Estonia, Luxembourg, Malta, Sweden's
+  chemicals) are imputed from output.
   The Sraffian variant (`sraffian_transfers`) builds its capital matrix
   `B` by mapping each asset to the industry that produces it, treats
   every capital good as produced at home, and uses the section's asset
