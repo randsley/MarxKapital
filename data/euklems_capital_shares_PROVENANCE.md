@@ -17,7 +17,9 @@ replacement cost, `K_GFCF`) held by each of its industries J58-J60
 (publishing, audiovisual and broadcasting), J61
 (telecommunications) and J62_J63 (IT and information services), and
 the share of section C held by C20 (chemicals), where KLEMS
-publishes them. Eurostat (`NAMA_10_NFA_ST`) publishes the capital
+publishes them. `share_IPP` is the same share for the stock of
+intellectual property products alone (ESA N117: KLEMS's `K_RD +
+K_Soft_DB + K_OIPP`), empty where KLEMS doesn't publish it. Eurostat (`NAMA_10_NFA_ST`) publishes the capital
 stock of section J for these countries but not its split.
 `data/build_eurostat_a64.jl` multiplies the shares by Eurostat's own
 stock of the section, so capital levels in the A64 extract are

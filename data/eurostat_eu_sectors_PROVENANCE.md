@@ -36,6 +36,15 @@ employed and by employees only, for the value-transfer decomposition
 (direct labour time by sector, and imputing a wage to the
 self-employed per hour). They are optional columns like the volumes.
 
+**Intellectual property and net investment.** `capital_IPP` is the
+part of `capital_stock` in intellectual property products (R&D,
+software and databases, other IPP), so `capital_stock − capital_IPP`
+is tangible capital; `GFCF_IPP` is the part of `GFCF`. `capital_pyr`
+and `capital_IPP_pyr` are the same stocks at the end of the year at
+the previous year's prices: `capital_pyr` of year t minus
+`capital_stock` of year t−1 is net investment in volume, at the
+prices of t−1 (with any other change in volume). Optional columns.
+
 | country | years |
 |---|---|
 | AT | 1995–2025 |
@@ -78,5 +87,9 @@ self-employed per hour). They are optional columns like the volumes.
 | `GFCF_volume` | `NAMA_10_A64_P5` | `A.CLV15_MEUR..N11G.P51G.<geo>` | gross fixed capital formation, all fixed assets, chain-linked volumes (2015), million euros |
 | `hours` | `NAMA_10_A64_E` | `A.THS_HW..EMP_DC.<geo>` | hours worked by total employment, domestic concept, thousand hours |
 | `hours_employees` | `NAMA_10_A64_E` | `A.THS_HW..SAL_DC.<geo>` | hours worked by employees, domestic concept, thousand hours |
+| `capital_IPP` | `NAMA_10_NFA_ST` | `A.CRC_MEUR..N117N.<geo>` | net capital stock of intellectual property products, current replacement cost, million euros (end of year) |
+| `capital_pyr` | `NAMA_10_NFA_ST` | `A.PYR_MEUR..N11N.<geo>` | net fixed capital stock at the previous year's prices, million euros (end of year) |
+| `capital_IPP_pyr` | `NAMA_10_NFA_ST` | `A.PYR_MEUR..N117N.<geo>` | net capital stock of intellectual property products at the previous year's prices, million euros (end of year) |
+| `GFCF_IPP` | `NAMA_10_A64_P5` | `A.CP_MEUR..N117G.P51G.<geo>` | gross fixed capital formation in intellectual property products, current prices, million euros |
 
-Empty optional cells: `GVA_volume` 0, `GFCF_volume` 0, `hours` 0, `hours_employees` 0.
+Empty optional cells: `GVA_volume` 0, `GFCF_volume` 0, `hours` 0, `hours_employees` 0, `capital_IPP` 77, `capital_pyr` 133, `capital_IPP_pyr` 210, `GFCF_IPP` 57.

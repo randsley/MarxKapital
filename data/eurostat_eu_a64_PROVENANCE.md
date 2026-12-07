@@ -34,8 +34,13 @@ industries, `capital_stock` is the EUKLEMS share of the industry in
 its section (`euklems_capital_shares.csv`, to 2021) times Eurostat's
 stock of the section in `eurostat_eu_sectors.csv`.
 `capital_source` is `eurostat`, `euklems_share` or empty;
-277 of the 3064 rows use a share. `capital_IPP` (intellectual
-property products) is Eurostat's only.
+277 of the 3064 rows use a share. In those rows `capital_IPP`
+(intellectual property products) is likewise KLEMS's IPP share
+(`share_IPP`) times Eurostat's IPP stock of the section; the stocks
+at the previous year's prices (`capital_pyr`, `capital_IPP_pyr`)
+are Eurostat's only. `capital_pyr` of year t minus `capital_stock`
+of t−1 is net investment in volume at the prices of t−1, and
+`GFCF_IPP` is the part of `GFCF` in intellectual property.
 
 **Consistency.** Where all three J industries are published, their
 GVA adds up to section J's in the section extract within
@@ -48,7 +53,10 @@ GVA adds up to section J's in the section extract within
 | `CFC` | `NAMA_10_A64` | `A.CP_MEUR..P51C.<geo>` | consumption of fixed capital, current prices, million euros | 2954 of 3064 |
 | `GFCF` | `NAMA_10_A64_P5` | `A.CP_MEUR..N11G.P51G.<geo>` | gross fixed capital formation, all fixed assets, current prices, million euros | 2228 of 3064 |
 | `capital_stock` | `NAMA_10_NFA_ST` | `A.CRC_MEUR..N11N.<geo>` | net fixed capital stock, current replacement cost, million euros (end of year) | 1953 of 3064 |
-| `capital_IPP` | `NAMA_10_NFA_ST` | `A.CRC_MEUR..N117N.<geo>` | net capital stock of intellectual property products, current replacement cost, million euros (end of year) | 1676 of 3064 |
+| `capital_IPP` | `NAMA_10_NFA_ST` | `A.CRC_MEUR..N117N.<geo>` | net capital stock of intellectual property products, current replacement cost, million euros (end of year) | 1953 of 3064 |
+| `capital_pyr` | `NAMA_10_NFA_ST` | `A.PYR_MEUR..N11N.<geo>` | net fixed capital stock at the previous year's prices, million euros (end of year) | 1661 of 3064 |
+| `capital_IPP_pyr` | `NAMA_10_NFA_ST` | `A.PYR_MEUR..N117N.<geo>` | net capital stock of intellectual property products at the previous year's prices, million euros (end of year) | 1661 of 3064 |
+| `GFCF_IPP` | `NAMA_10_A64_P5` | `A.CP_MEUR..N117G.P51G.<geo>` | gross fixed capital formation in intellectual property products, current prices, million euros | 2216 of 3064 |
 | `employment` | `NAMA_10_A64_E` | `A.THS_PER..EMP_DC.<geo>` | total employment, domestic concept, thousand persons | 3000 of 3064 |
 | `employees` | `NAMA_10_A64_E` | `A.THS_PER..SAL_DC.<geo>` | employees, domestic concept, thousand persons | 3000 of 3064 |
 | `hours` | `NAMA_10_A64_E` | `A.THS_HW..EMP_DC.<geo>` | hours worked by total employment, domestic concept, thousand hours | 2904 of 3064 |

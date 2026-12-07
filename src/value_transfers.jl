@@ -57,13 +57,17 @@ sectors, `setdiff(NACE_SECTIONS, NON_MARKET_SECTIONS)`):
 - surplus value produced `s = μL − W` and the transfer `T = Π − s`;
 - the average rate of profit `r̄ = ΣΠ/ΣB` on the capital base `B` = the
   net capital stock at the end of the year before (`capital = :K`) or that
-  plus wages (`capital = :KV`, the `r = S/(K + V)` of the mobility panel);
+  plus wages (`capital = :KV`, the `r = S/(K + V)` of the mobility panel),
+  or the stock net of intellectual property products, `capital_stock −
+  capital_IPP` (`capital = :K_tangible`: software, databases and R&D not
+  counted as capital; profit still nets their depreciation, which is in
+  `CFC`);
 - profit at the average rate `Π* = r̄·B`, the capital-intensity transfer
   `P_transfer = Π* − s` and the residual `rent = Π − Π*`.
 
 Returns a long DataFrame, one row per country, section and year from the
 second year of each country on: `geo, section, year, L, W, VA, profit, K`
-(the lagged stock), `melt, s, T, rbar, profit_star, P_transfer, rent`, and
+(the lagged stock, tangible only with `:K_tangible`), `melt, s, T, rbar, profit_star, P_transfer, rent`, and
 the normalizations `rent_share = rent/Π`, `rent_K = 100·rent/K` (% of
 capital) and `rent_total = rent/ΣΠ`. Flows in million euros and hours in
 thousands, as in the extract. Errors if a section, a year inside a
@@ -77,12 +81,14 @@ function compute_value_transfers(raw::AbstractDataFrame; sections, countries = n
     labor in (:hours, :wage_weighted) ||
         throw(ArgumentError("labor must be :hours or :wage_weighted, got :$labor"))
     profit in (:net, :gross) || throw(ArgumentError("profit must be :net or :gross, got :$profit"))
-    capital in (:K, :KV) || throw(ArgumentError("capital must be :K or :KV, got :$capital"))
+    capital in (:K, :KV, :K_tangible) ||
+        throw(ArgumentError("capital must be :K, :KV or :K_tangible, got :$capital"))
     secs = String.(collect(sections))
     isempty(secs) && throw(ArgumentError("no sections"))
     needed = [:GVA, :compensation, :CFC, :capital_stock, :hours]
     self_employed == :imputed && append!(needed, [:employment, :employees])
     self_employed == :imputed_hours && push!(needed, :hours_employees)
+    capital == :K_tangible && push!(needed, :capital_IPP)
     for c in needed
         string(c) in names(raw) || throw(ArgumentError("the extract has no column $c"))
     end
@@ -129,10 +135,15 @@ function compute_value_transfers(raw::AbstractDataFrame; sections, countries = n
         L = grid(:hours)
         any(L .<= 0) && error("$g: hours worked must be positive")
         Kst = grid(:capital_stock)
+        if capital == :K_tangible
+            Kst = Kst .- grid(:capital_IPP)
+            k = findfirst(<=(0), Kst)
+            k === nothing || error("$g: tangible capital must be positive (section $(secs[k[1]]), $(years[k[2]]))")
+        end
 
         t = 2:length(years)
         K = Kst[:, t .- 1]
-        B = capital == :K ? K : K .+ W[:, t]
+        B = capital == :KV ? K .+ W[:, t] : K
         Πt, Wt, Lt, VAt = Π[:, t], W[:, t], L[:, t], VA[:, t]
         if labor == :wage_weighted                # L·(W/L)/w̄ = W/w̄, w̄ = ΣW/ΣL
             Lt = Wt ./ (sum(Wt; dims = 1) ./ sum(Lt; dims = 1))

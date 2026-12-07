@@ -898,6 +898,15 @@ include(joinpath(@__DIR__, "..", "src", "MarxKapital.jl"))
         Hg = compute_value_transfers(hand; sections = ["A", "B", "C"], profit = :gross, capital = :KV)
         @test Hg.profit ≈ [60, 20, 100] && all(Hg.melt .≈ 300 / 40)
         @test all(Hg.rbar .≈ 180 / 1120) && Hg.profit_star ≈ (180 / 1120) .* [240, 80, 800]
+        # tangible capital: K − capital_IPP of the year before, by hand
+        ht = copy(hand); ht.capital_IPP = [100.0, 0, 250, 0.5, 0.5, 0.5]
+        Ht = compute_value_transfers(ht; sections = ["A", "B", "C"], capital = :K_tangible)
+        @test Ht.K ≈ [100, 50, 500] && all(Ht.rbar .≈ 150 / 650)
+        @test Ht.rent ≈ [50, 15, 85] .- (150 / 650) .* [100, 50, 500] && Ht.T ≈ H.T
+        @test compute_value_transfers(ht; sections = ["A", "B", "C"]).rent ≈ H.rent
+        @test_throws ArgumentError compute_value_transfers(hand; sections = ["A", "B", "C"], capital = :K_tangible)
+        ht.capital_IPP[3] = 750.0
+        @test_throws ErrorException compute_value_transfers(ht; sections = ["A", "B", "C"], capital = :K_tangible)
 
         # wage-weighted hours: an equal rate of surplus value, s = W·ΣΠ/ΣW; rent unchanged
         Hw = compute_value_transfers(hand; sections = ["A", "B", "C"], labor = :wage_weighted)
@@ -915,7 +924,8 @@ include(joinpath(@__DIR__, "..", "src", "MarxKapital.jl"))
             push!(raw, (g, s, y, 20 + 5rand(rng), 8 + 2rand(rng), 0.05K, K, emp + 2rand(rng), emp,
                         1.6emp + 4rand(rng), 1.6emp))
         end
-        for pr in (:net, :gross), cap in (:K, :KV), se in (:excluded, :imputed, :imputed_hours),
+        raw.capital_IPP = 0.3 .* raw.capital_stock
+        for pr in (:net, :gross), cap in (:K, :KV, :K_tangible), se in (:excluded, :imputed, :imputed_hours),
             lab in (:hours, :wage_weighted)
             P = compute_value_transfers(raw; sections = secs, profit = pr, capital = cap, self_employed = se,
                                         labor = lab)

@@ -20,6 +20,19 @@ Format based on Keep a Changelog. Semantic versioning.
   weights hours by relative wages (complex labour reduced to simple), which
   gives an equal rate of surplus value, `s = W·ΣΠ/ΣW`; `rent` is the same
   either way. `Σ T = 0` and `Σ rent = 0` in every country-year (tested).
+- Intangibles: `compute_value_transfers(...; capital = :K_tangible)`
+  measures rent against the net capital stock less intellectual property
+  products. `data/eurostat_eu_sectors.csv` gains the optional columns
+  `capital_IPP`, `GFCF_IPP` and the stocks at the previous year's prices
+  `capital_pyr`, `capital_IPP_pyr` (for net investment in volume), and
+  `data/eurostat_eu_a64.csv` the last three; the EUKLEMS shares gain
+  `share_IPP`, so the A64 IPP stock of Germany, Spain and Denmark is
+  filled too. Existing values are unchanged. Notebooks 15 and 16 report
+  the variant: without intangibles, IT and information services' rent is
+  47% of tangible capital at the median, the highest of 17 industries,
+  flat since 2010.
+- Fixed: in `compute_value_transfers` any capital option other than `:K`
+  added wages to the capital base.
 - Persistence by group (`src/mobility_estimation.jl`):
   `estimate_persistence_by_group` (one `ρ` per group in one fixed-effects
   regression, clustered errors), `persistence_difference`, `half_life`,

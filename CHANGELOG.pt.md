@@ -21,6 +21,20 @@ Formato baseado em Keep a Changelog. Versionamento semântico.
   (trabalho complexo reduzido a simples), o que dá uma taxa de mais-valia
   igual, `s = W·ΣΠ/ΣW`; `rent` é igual nos dois casos. `Σ T = 0` e
   `Σ rent = 0` em cada país-ano (testado).
+- Intangíveis: `compute_value_transfers(...; capital = :K_tangible)` mede
+  a renda face ao stock líquido de capital sem os produtos de propriedade
+  intelectual. `data/eurostat_eu_sectors.csv` ganha as colunas opcionais
+  `capital_IPP`, `GFCF_IPP` e os stocks a preços do ano anterior
+  `capital_pyr`, `capital_IPP_pyr` (para o investimento líquido em
+  volume), e `data/eurostat_eu_a64.csv` as três últimas; as quotas do
+  EUKLEMS ganham `share_IPP`, pelo que o stock de propriedade intelectual
+  A64 da Alemanha, Espanha e Dinamarca também fica preenchido. Os valores
+  existentes não mudam. Os notebooks 15 e 16 apresentam a variante: sem
+  intangíveis, a renda das atividades de informática e serviços de
+  informação é 47% do capital tangível na mediana, a mais alta dos 17
+  ramos, estável desde 2010.
+- Corrigido: em `compute_value_transfers` qualquer opção de capital que
+  não `:K` somava os salários à base de capital.
 - Persistência por grupo (`src/mobility_estimation.jl`):
   `estimate_persistence_by_group` (um `ρ` por grupo numa só regressão de
   efeitos fixos, erros por clusters), `persistence_difference`,

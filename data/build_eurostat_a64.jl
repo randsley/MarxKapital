@@ -37,6 +37,9 @@ const SERIES = [
     "GFCF"            => ("NAMA_10_A64_P5", "A.CP_MEUR..N11G.P51G.$GEO", "gross fixed capital formation, all fixed assets, current prices, million euros"),
     "capital_stock"   => ("NAMA_10_NFA_ST", "A.CRC_MEUR..N11N.$GEO",     "net fixed capital stock, current replacement cost, million euros (end of year)"),
     "capital_IPP"     => ("NAMA_10_NFA_ST", "A.CRC_MEUR..N117N.$GEO",    "net capital stock of intellectual property products, current replacement cost, million euros (end of year)"),
+    "capital_pyr"     => ("NAMA_10_NFA_ST", "A.PYR_MEUR..N11N.$GEO",     "net fixed capital stock at the previous year's prices, million euros (end of year)"),
+    "capital_IPP_pyr" => ("NAMA_10_NFA_ST", "A.PYR_MEUR..N117N.$GEO",    "net capital stock of intellectual property products at the previous year's prices, million euros (end of year)"),
+    "GFCF_IPP"        => ("NAMA_10_A64_P5", "A.CP_MEUR..N117G.P51G.$GEO", "gross fixed capital formation in intellectual property products, current prices, million euros"),
     "employment"      => ("NAMA_10_A64_E",  "A.THS_PER..EMP_DC.$GEO",    "total employment, domestic concept, thousand persons"),
     "employees"       => ("NAMA_10_A64_E",  "A.THS_PER..SAL_DC.$GEO",    "employees, domestic concept, thousand persons"),
     "hours"           => ("NAMA_10_A64_E",  "A.THS_HW..EMP_DC.$GEO",     "hours worked by total employment, domestic concept, thousand hours"),
@@ -53,6 +56,8 @@ function main()
     end
     shares = CSV.read(joinpath(@__DIR__, "euklems_capital_shares.csv"), DataFrame)
     share = Dict((String(r.geo), String(r.industry), Int(r.year)) => Float64(r.share) for r in eachrow(shares))
+    share_IPP = Dict((String(r.geo), String(r.industry), Int(r.year)) => Float64(r.share_IPP)
+                     for r in eachrow(shares) if !ismissing(r.share_IPP))
     sec = Dict((String(r.geo), String(r.section), Int(r.year)) => r for r in eachrow(SECTORS))
     value(col, g, ind, y) = get(get(get(data[col], g, Dict()), ind, Dict()), y, nothing)
 
@@ -72,6 +77,9 @@ function main()
                         v = share[(g, ind, y)] * sec[(g, parent, y)].capital_stock
                         source = "euklems_share"; nklems += 1
                     end
+                elseif c == "capital_IPP" && v === nothing && source == "euklems_share" &&
+                       haskey(share_IPP, (g, ind, y)) && !ismissing(sec[(g, parent, y)].capital_IPP)
+                    v = share_IPP[(g, ind, y)] * sec[(g, parent, y)].capital_IPP
                 end
                 v === nothing || (nfilled[c] += 1)
                 push!(vals, v === nothing ? "" : @sprintf("%.6g", v))
@@ -133,8 +141,13 @@ function main()
         its section (`euklems_capital_shares.csv`, to 2021) times Eurostat's
         stock of the section in `eurostat_eu_sectors.csv`.
         `capital_source` is `eurostat`, `euklems_share` or empty;
-        $(nklems) of the $(n) rows use a share. `capital_IPP` (intellectual
-        property products) is Eurostat's only.
+        $(nklems) of the $(n) rows use a share. In those rows `capital_IPP`
+        (intellectual property products) is likewise KLEMS's IPP share
+        (`share_IPP`) times Eurostat's IPP stock of the section; the stocks
+        at the previous year's prices (`capital_pyr`, `capital_IPP_pyr`)
+        are Eurostat's only. `capital_pyr` of year t minus `capital_stock`
+        of t−1 is net investment in volume at the prices of t−1, and
+        `GFCF_IPP` is the part of `GFCF` in intellectual property.
 
         **Consistency.** Where all three J industries are published, their
         GVA adds up to section J's in the section extract within

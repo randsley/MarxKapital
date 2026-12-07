@@ -27,24 +27,31 @@ function main()
     file = Downloads.download(URL)
     k = CSV.read(file, DataFrame; missingstring = ["NA", ""])
     k.nace_r2_code = String.(k.nace_r2_code); k.geo_code = String.(k.geo_code)
-    stock(g, c, y) = (r = k[(k.geo_code .== g) .& (k.nace_r2_code .== c) .& (k.year .== y), :K_GFCF];
-                      isempty(r) || ismissing(r[1]) ? nothing : Float64(r[1]))
-    out = DataFrame(geo = String[], industry = String[], parent = String[], year = Int[], share = Float64[])
+    # intellectual property products (ESA N117): R&D, software and databases, other IPP
+    k.K_IPP = k.K_RD .+ k.K_Soft_DB .+ k.K_OIPP
+    stock(g, c, y, col = :K_GFCF) = (r = k[(k.geo_code .== g) .& (k.nace_r2_code .== c) .& (k.year .== y), col];
+                                     isempty(r) || ismissing(r[1]) ? nothing : Float64(r[1]))
+    out = DataFrame(geo = String[], industry = String[], parent = String[], year = Int[], share = Float64[],
+                    share_IPP = Union{Float64, Missing}[])
     for g in COUNTRIES, (ind, (kc, parent)) in PARTS, y in sort(unique(k.year))
         a, b = stock(g, kc, y), stock(g, parent, y)
         (a === nothing || b === nothing || b <= 0) && continue
-        push!(out, (g, ind, parent, y, a / b))
+        ai, bi = stock(g, kc, y, :K_IPP), stock(g, parent, y, :K_IPP)
+        push!(out, (g, ind, parent, y, a / b, ai === nothing || bi === nothing || bi <= 0 ? missing : ai / bi))
     end
     # the J parts must exhaust J in every country-year kept
     for d in groupby(out[out.parent .== "J", :], [:geo, :year])
         nrow(d) == 3 && abs(sum(d.share) - 1) < 1e-6 ||
             error("$(d.geo[1]) $(d.year[1]): J's parts sum to $(sum(d.share))")
+        any(ismissing, d.share_IPP) || abs(sum(d.share_IPP) - 1) < 1e-6 ||
+            error("$(d.geo[1]) $(d.year[1]): J's IPP parts sum to $(sum(d.share_IPP))")
     end
     csv = joinpath(OUT_DIR, "euklems_capital_shares.csv")
     open(csv, "w") do io
-        println(io, "geo,industry,parent,year,share")
+        println(io, "geo,industry,parent,year,share,share_IPP")
         for r in eachrow(sort(out, [:geo, :parent, :industry, :year]))
-            println(io, join((r.geo, r.industry, r.parent, r.year, @sprintf("%.6g", r.share)), ","))
+            println(io, join((r.geo, r.industry, r.parent, r.year, @sprintf("%.6g", r.share),
+                              ismissing(r.share_IPP) ? "" : @sprintf("%.6g", r.share_IPP)), ","))
         end
     end
     prov = joinpath(OUT_DIR, "euklems_capital_shares_PROVENANCE.md")
@@ -70,7 +77,9 @@ function main()
         (publishing, audiovisual and broadcasting), J61
         (telecommunications) and J62_J63 (IT and information services), and
         the share of section C held by C20 (chemicals), where KLEMS
-        publishes them. Eurostat (`NAMA_10_NFA_ST`) publishes the capital
+        publishes them. `share_IPP` is the same share for the stock of
+        intellectual property products alone (ESA N117: KLEMS's `K_RD +
+        K_Soft_DB + K_OIPP`), empty where KLEMS doesn't publish it. Eurostat (`NAMA_10_NFA_ST`) publishes the capital
         stock of section J for these countries but not its split.
         `data/build_eurostat_a64.jl` multiplies the shares by Eurostat's own
         stock of the section, so capital levels in the A64 extract are
