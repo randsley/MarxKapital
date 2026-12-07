@@ -55,7 +55,8 @@ Format based on Keep a Changelog. Semantic versioning.
   excluded or imputed; finance in or out; primary or extended platform
   group), the section-level test with and without Ireland, the investment
   check, the subsystem and Sraffian benchmarks and the labour embodied across
-  borders (FIGARO's EU and world systems). It writes the macros of
+  borders (FIGARO's EU and world systems), and the firm-level test on SEC
+  accounts (Section 7, `table_firms.tex`). It writes the macros of
   `figures/technofeudalism_stats.tex`, the robustness and benchmark tables,
   three figures and `results.csv` (every specification, with the vintage of
   the extracts). `main.tex` reads every number from those macros.

@@ -9,7 +9,8 @@
 # ameco_eu27.csv, figaro_domestic.csv and eurostat_eu_assets.csv (the same as
 # notebooks 15–18), and FIGARO's EU and world systems, figaro_labor_values.csv,
 # figaro_world_labor_values.csv and figaro_world_embodied_hours.csv (notebook 19),
-# with world_price_levels.csv.
+# with world_price_levels.csv, and the SEC accounts sec_firms.csv and
+# sec_firm_names.csv (notebook 20).
 # Writes, in paper/technofeudalism/figures/:
 #   technofeudalism_stats.tex  \newcommand macros for every number in the text
 #   table_robustness.tex       the specification grid
@@ -421,6 +422,107 @@ for (lab, g) in [("EU", "EU"), ("US", "US"), ("China", "CN"), ("India", "IN")]
 end
 record!("TFGapMarket", fmt(maximum(P2.va_h) / minimum(P2.va_h); d = 0))
 record!("TFGapPPP", fmt(maximum(P2.va_h_ppp) / minimum(P2.va_h_ppp); d = 0))
+
+# ----------------------------------------------------------------------------
+# 7. Firms: US-listed firms' SEC accounts (notebook 20)
+# ----------------------------------------------------------------------------
+println("\n7. firms")
+SD = CSV.read(joinpath(DATA, "sec_firms.csv"), DataFrame)
+SN = CSV.read(joinpath(DATA, "sec_firm_names.csv"), DataFrame)
+VINTAGE["sec"] = vintage("sec_firms_PROVENANCE.md")
+FNAME = Dict(r.cik => r.name for r in eachrow(SN))
+const FYEARS = 2010:maximum(SD.year)
+const FMINK = 100.0
+fpanel(cap) = (F = compute_firm_rents(SD; capital = cap); F = F[in.(F.year, Ref(FYEARS)) .& (F.K .>= FMINK), :];
+               F.y = clamp.(F.rent_K, -100, 100); F)
+Fo, Ft, Fr = fpanel(:operating), fpanel(:tangible), fpanel(:rd)
+thousands(n) = (t = string(n); length(t) > 3 ? t[1:end-3] * "{,}" * t[end-2:end] : t)
+record!("TFFirmCount", thousands(length(unique(Fo.cik))))
+record!("TFFirmYears", thousands(nrow(Fo)))
+record!("TFFirmFrom", string(first(FYEARS))); record!("TFFirmTo", string(last(FYEARS)))
+record!("TFFirmOperatingShare", fmt(100 * mean(Fo.profit_source .== "operating"); d = 0))
+FGROUPS = ["big5", "platforms", "software", "other"]
+FLAB = Dict("big5" => "BigFive", "platforms" => "Platforms", "software" => "Software", "other" => "Other")
+grent = Dict{Tuple{String, String}, Float64}()
+for (lab, F) in (("Op", Fo), ("Tangible", Ft), ("RD", Fr))
+    G = firm_group_rents(F)
+    for g in FGROUPS
+        grent[(g, lab)] = G.rent_K[G.group .== g][1]
+        record!("TFFirm$(FLAB[g])$lab", num(grent[(g, lab)]))
+    end
+end
+# the big five one by one
+FIRMLAB = Dict(1652044 => "Alphabet", 1018724 => "Amazon", 320193 => "Apple", 1326801 => "Meta", 789019 => "Microsoft")
+frent(F, c, yrs) = (d = F[(F.cik .== c) .& in.(F.year, Ref(yrs)), :]; 100 * sum(d.rent) / sum(d.K))
+for (c, nm) in FIRMLAB
+    record!("TFFirm$(nm)Rent", num(frent(Fo, c, FYEARS)))
+end
+record!("TFFirmMetaEarly", num(frent(Fo, 1326801, 2010:2014)))
+record!("TFFirmMetaLate", num(frent(Fo, 1326801, 2020:last(FYEARS))))
+# H2: trend by group, firm effects, clustered by firm
+ftr = Dict{Tuple{String, String}, Any}()
+for (lab, F) in (("Op", Fo), ("RD", Fr)), g in FGROUPS
+    local P = F[F.group .== g, :]
+    ftr[(g, lab)] = estimate_fe_ols(P, P.y, Float64.(P.year); effects = (:geo_section,))
+end
+record!("TFFirmTrendBigFive", num(ftr[("big5", "Op")].β[1]; d = 2))
+record!("TFFirmTrendBigFiveSE", num(ftr[("big5", "Op")].se_cluster[1]; d = 2))
+record!("TFFirmTrendBigFiveRD", num(ftr[("big5", "RD")].β[1]; d = 2))
+record!("TFFirmTrendOther", num(ftr[("other", "Op")].β[1]; d = 2))
+# H3: deviations (firm effects) and levels (Mueller)
+fr = estimate_persistence_by_group(Fo, :y, :group)
+frho(g) = fr.ρ[findfirst(==(g), fr.groups)]
+record!("TFFirmRhoBigFive", fmt(frho("big5"); d = 2)); record!("TFFirmRhoOther", fmt(frho("other"); d = 2))
+fd = persistence_difference(fr, "big5", "other")
+record!("TFFirmRhoDiff", num(fd.difference; d = 2)); record!("TFFirmRhoDiffSE", fmt(fd.se; d = 2))
+record!("TFFirmHalfLife", fmt(12 * half_life(frho("other")); d = 0))
+FL = firm_long_run_rents(Fo, :y)
+record!("TFFirmMuellerCount", thousands(nrow(FL)))
+record!("TFFirmLongRunOther", num(median(filter(!isnan, FL.long_run[FL.group .== "other"]))))
+for (c, nm) in FIRMLAB
+    local x = FL[FL.cik .== c, :]
+    record!("TFFirm$(nm)LongRun", num(x.long_run[1]; d = 0))
+    record!("TFFirm$(nm)Top", fmt(100 * mean(FL.mean .>= x.mean[1]); d = 0))
+end
+toprank = [100 * mean(FL.mean .>= FL.mean[FL.cik .== c][1]) for c in keys(FIRMLAB) if c != 1018724]
+record!("TFFirmTopMin", fmt(minimum(toprank); d = 0)); record!("TFFirmTopMax", fmt(maximum(toprank); d = 0))
+# selection: the same choice among other firms
+fplat = union(keys(BIG_FIVE), keys(OTHER_PLATFORMS))
+fpool(c) = (P = Fo[in.(Fo.cik, Ref(c)), :]; 100 * sum(P.rent) / sum(P.K))
+k10 = Fo[(Fo.year .== first(FYEARS)) .& .!in.(Fo.cik, Ref(fplat)), :]
+kN = Fo[(Fo.year .== last(FYEARS)) .& .!in.(Fo.cik, Ref(fplat)), :]
+record!("TFFirmWinnersTen", num(fpool(first(sort(kN, :profit; rev = true), 10).cik)))
+record!("TFFirmWinnersTwentyFive", num(fpool(first(sort(kN, :profit; rev = true), 25).cik)))
+record!("TFFirmGiants", num(fpool(first(sort(k10, :K; rev = true), 25).cik)))
+record!("TFFirmWinnerNames", join((titlecase(lowercase(replace(FNAME[c], r",? (CORP|INC|CO|Co|Inc|Corp)\.?$" => ""))) for c in
+                                   first(sort(kN, :profit; rev = true), 5).cik), ", "))
+ka = Fo[Fo.year .== first(FYEARS), :]; ka.rank = invperm(sortperm(ka.K; rev = true))
+for (c, nm) in FIRMLAB
+    c in ka.cik && record!("TFFirm$(nm)RankTen", string(ka.rank[ka.cik .== c][1]))
+end
+# H4: net investment, % of capital
+finv(F, g) = (P = F[(F.group .== g) .& .!ismissing.(F.net_inv), :]; 100 * sum(P.net_inv) / sum(P.K))
+for (lab, F) in (("Op", Fo), ("RD", Fr)), g in ("big5", "other")
+    record!("TFFirmInv$(FLAB[g])$lab", num(finv(F, g)))
+end
+FB = combine(groupby(Fo[.!ismissing.(Fo.net_inv), :], :cik), [:rent, :K] => ((r, k) -> 100 * sum(r) / sum(k)) => :rent,
+             [:net_inv, :K] => ((n, k) -> 100 * sum(n) / sum(k)) => :inv, :year => length => :n)
+FB = FB[FB.n .>= 5, :]
+record!("TFFirmCorRentInv", num(cor(clamp.(FB.rent, -100, 100), clamp.(FB.inv, -100, 100)); d = 2))
+open(joinpath(FIG, "table_firms.tex"), "w") do io
+    println(io, "% Generated by paper/technofeudalism/technofeudalism.jl — do not edit by hand.")
+    println(io, "\\begin{tabular}{lrrrrrr}\n\\toprule")
+    println(io, " & & \\multicolumn{3}{c}{Rent, \\% of capital} & Trend & \\\\\n\\cmidrule(lr){3-5}")
+    println(io, "Group & Firms & Operating & Tangible & R\\&D cap. & (s.e.) & \$\\rho\$ (s.e.) \\\\\n\\midrule")
+    nm = Dict("big5" => "Big five", "platforms" => "Other platforms", "software" => "Software", "other" => "Other firms")
+    for g in FGROUPS
+        e = ftr[(g, "Op")]; k = findfirst(==(g), fr.groups)
+        @printf(io, "%s & %d & %s & %s & %s & %s (%s) & %s (%s) \\\\\n", nm[g], length(unique(Fo.cik[Fo.group .== g])),
+                num(grent[(g, "Op")]), num(grent[(g, "Tangible")]), num(grent[(g, "RD")]), num(e.β[1]; d = 2),
+                fmt(e.se_cluster[1]; d = 2), fmt(fr.ρ[k]; d = 2), fmt(fr.se[k]; d = 2))
+    end
+    println(io, "\\bottomrule\n\\end{tabular}")
+end
 
 # ----------------------------------------------------------------------------
 # outputs
