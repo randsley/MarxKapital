@@ -2,7 +2,7 @@
 
 Worked examples of MarxKapital in two formats:
 
-- **`jupyter/`**: nineteen narrative notebooks, committed with their outputs, so they can be read on GitHub without running anything.
+- **`jupyter/`**: twenty narrative notebooks, committed with their outputs, so they can be read on GitHub without running anything.
 - **`pluto/`**: three interactive [Pluto](https://plutojl.org) notebooks with sliders, which recompute as you change the parameters.
 
 Everything runs offline. Notebooks 1–6 and the Pluto notebooks use the synthetic defaults; notebooks 7 and 8 use real AMECO data from a static extract, `data/ameco_eu27.csv` (rebuild it with `julia data/build_ameco_eu.jl`, which needs network; provenance in `data/ameco_eu27_PROVENANCE.md`), and notebooks 9–14 real Eurostat sectoral accounts (Portugal; 26 EU countries) from `data/eurostat_eu_sectors.csv` (26 EU countries; `julia data/build_eurostat_sectors.jl`; provenance in `data/eurostat_eu_sectors_PROVENANCE.md`). The prose and the MarxKapital API are both in English.
@@ -30,6 +30,7 @@ Everything runs offline. Notebooks 1–6 and the Pluto notebooks use the synthet
 | [17_investment_and_intangibles](jupyter/17_investment_and_intangibles.ipynb) | **Real data.** Durand's net-investment series from AMECO, then the market sectors' net investment split between tangible assets and intellectual property (Eurostat): the decline is a fall in tangible investment that intangibles don't offset, but IT services, the industry with a rent, invest more, and across industries rent and investment are unrelated |
 | [18_labour_values_and_prices_of_production](jupyter/18_labour_values_and_prices_of_production.ipynb) | **Real data.** The rents of notebooks 15–16 against two richer benchmarks, from FIGARO's input-output tables (14 countries, 2011–2024): vertically integrated subsystems with labour values `λ = l(I − A)⁻¹`, and Sraffian prices of production in stock form with a capital matrix built from capital stocks by asset. The ranking of the industries' rents barely changes (rank correlations ≥ 0.98) |
 | [19_labour_embodied_across_the_eu](jupyter/19_labour_embodied_across_the_eu.ipynb) | **Real data.** Labour values and value transfers over FIGARO's EU table (27 countries, 2010–2024; `data/figaro_labor_values.csv`) and its whole world table (50 areas, 2010–2022, with OECD and ILO employment; `data/figaro_world_labor_values.csv`): the hours embodied in inputs from abroad, and each industry's subsystem across borders, with hours valued at each country's MELT or at one EU-wide or world MELT. IT services keep their transfer at national MELTs (about 40% of gross profit); at a common MELT transfers follow wage levels between countries |
+| [20_rents_of_firms](jupyter/20_rents_of_firms.ipynb) | **Real data.** The four hypotheses of the techno-feudalism test on company accounts: the SEC's XBRL data for about 5,000 US-listed nonfinancial firms, 2010–2024 (`data/sec_firms.csv`). Four of the big five earn permanent rents of 17–40% of their capital, which no comparable group of firms earns, chosen before or after the fact; the rent is not rising, and the firms that earn it invest the most |
 
 ## Pluto
 

@@ -40,6 +40,15 @@ Format based on Keep a Changelog. Semantic versioning.
   world extract gains each subsystem at PPP (`W_sub_ppp`, `profit_sub_ppp`,
   `s_common_ppp`), and notebook 19 and the working paper report the world
   MELT at PPP too.
+- `src/firm_rents.jl`: the techno-feudalism test on firms. `compute_firm_rents`
+  (rent against the year's average rate on operating capital, tangible
+  capital or capital with R&D capitalised by `rd_stock`; net investment),
+  `firm_group_rents`, `firm_long_run_rents` (Mueller's persistence of
+  profits, firm by firm) and the groups `BIG_FIVE`/`OTHER_PLATFORMS`.
+  `data/sec_firms.csv` and `data/sec_firm_names.csv`
+  (`data/build_sec_firms.jl`) from the SEC's XBRL frames, US-listed firms
+  2009–2024; the SEC asks for a contact, read from `SEC_CONTACT`.
+  Notebook 20, rents of firms.
 - Working paper on the techno-feudalism debate (`paper/technofeudalism/`).
   `technofeudalism.jl` runs every specification of the value-transfer test
   (net or gross profit; capital `K`, `K + V` or tangible; the self-employed

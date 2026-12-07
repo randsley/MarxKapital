@@ -976,7 +976,15 @@ national accounts, with these limits:
   (16 countries, with Germany, Spain and Denmark from EUKLEMS shares).
   Ireland and Luxembourg, where much platform profit is booked, publish
   no capital stock below the section, and Ireland withholds some
-  sections' intellectual-property stock from 2015.
+  sections' intellectual-property stock from 2015. Notebook 20 tests the
+  firms themselves on US-listed firms' SEC accounts (`compute_firm_rents`,
+  `data/sec_firms.csv`), with limits of its own: profits are global and
+  consolidated; tags a firm defines itself are missing from the SEC's
+  cross-firm frames (Amazon's technology and content spending, its R&D,
+  and Alphabet's depreciation 2015–2022); fiscal years are aligned to
+  calendar years and balance sheets dated at the calendar year's end; and
+  firms without operating income are measured by pre-tax income plus
+  interest.
 - **Intangibles.** National accounts count software, databases and R&D
   as capital. `capital = :K_tangible` removes them from the capital base
   but still deducts their depreciation from profit. Eurostat no longer

@@ -999,7 +999,15 @@ nacionais, com estes limites:
   Alemanha, Espanha e Dinamarca a partir de quotas do EUKLEMS). A Irlanda
   e o Luxemburgo, onde se contabiliza muito do lucro das plataformas, não
   publicam stock de capital abaixo da secção, e a Irlanda omite o stock de
-  propriedade intelectual de algumas secções a partir de 2015.
+  propriedade intelectual de algumas secções a partir de 2015. O notebook 20
+  testa as próprias empresas nas contas da SEC das empresas cotadas nos EUA
+  (`compute_firm_rents`, `data/sec_firms.csv`), com limites próprios: os
+  lucros são globais e consolidados; faltam as etiquetas que cada empresa
+  define para si nos dados transversais da SEC (a despesa de tecnologia e
+  conteúdos da Amazon, a sua I&D, e as amortizações da Alphabet em
+  2015–2022); os exercícios são alinhados com os anos civis e os balanços
+  datados no fim do ano civil; e as empresas sem resultado operacional
+  são medidas pelo resultado antes de impostos mais juros.
 - **Intangíveis.** As contas nacionais contam o software, as bases de
   dados e a I&D como capital. `capital = :K_tangible` retira-os da base de
   capital, mas continua a deduzir a sua depreciação do lucro. O Eurostat

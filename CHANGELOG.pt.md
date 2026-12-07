@@ -42,6 +42,15 @@ Formato baseado em Keep a Changelog. Versionamento semântico.
   resíduo. O extrato mundial ganha cada subsistema em PPC (`W_sub_ppp`,
   `profit_sub_ppp`, `s_common_ppp`), e o notebook 19 e o documento de
   trabalho apresentam também a MELT mundial em PPC.
+- `src/firm_rents.jl`: o teste do tecno-feudalismo nas empresas.
+  `compute_firm_rents` (renda face à taxa média do ano sobre o capital
+  operacional, o capital tangível ou o capital com a I&D capitalizada por
+  `rd_stock`; investimento líquido), `firm_group_rents`,
+  `firm_long_run_rents` (a persistência dos lucros de Mueller, empresa a
+  empresa) e os grupos `BIG_FIVE`/`OTHER_PLATFORMS`. `data/sec_firms.csv`
+  e `data/sec_firm_names.csv` (`data/build_sec_firms.jl`) a partir dos
+  dados XBRL da SEC, empresas cotadas nos EUA 2009–2024; a SEC pede um
+  contacto, lido de `SEC_CONTACT`. Notebook 20, as rendas das empresas.
 - Documento de trabalho sobre o debate do tecno-feudalismo
   (`paper/technofeudalism/`). `technofeudalism.jl` corre todas as
   especificações do teste das transferências de valor (lucro líquido ou

@@ -2067,6 +2067,65 @@ include(joinpath(@__DIR__, "..", "src", "MarxKapital.jl"))
         @test hs.coexistence == [1.40]
     end
 
+    @testset "Firm rents" begin
+        @test rd_stock([10.0, 10.0]; δ = 0.2, g = 0.05) ≈ [40.0, 42.0]
+        @test rd_stock([missing, 5.0]; δ = 0.5) == [0.0, 5.0]
+        @test_throws ArgumentError rd_stock([1.0]; δ = 0.0)
+        @test firm_group(1652044, 7370) == "big5"
+        @test firm_group(1065280, 7841) == "platforms"
+        @test firm_group(1, 7372) == "software"
+        @test firm_group(1, 2000) == "other"
+        # three firms, three years; firm 3 is a bank (excluded)
+        raw = DataFrame(cik = repeat([1652044, 2, 3]; inner = 3), sic = repeat([7370, 2000, 6020]; inner = 3),
+                        year = repeat(2010:2012, 3),
+                        op_income = [10.0, 20.0, 30.0, 5.0, 5.0, 5.0, 50.0, 50.0, 50.0],
+                        assets = [100.0, 120.0, 140.0, 100.0, 100.0, 100.0, 900.0, 900.0, 900.0],
+                        cash = [20.0, 20.0, 20.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+                        securities_st = [missing, missing, missing, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+                        ppe = [40.0, 50.0, 60.0, 80.0, 80.0, 80.0, 1.0, 1.0, 1.0],
+                        rd = [8.0, 10.0, 12.0, missing, missing, missing, 0.0, 0.0, 0.0],
+                        capex = [15.0, 15.0, 15.0, 5.0, 5.0, 5.0, 0.0, 0.0, 0.0],
+                        da = [5.0, 6.0, 7.0, 5.0, 5.0, 5.0, 0.0, 0.0, 0.0])
+        F = compute_firm_rents(raw)
+        @test nrow(F) == 4 && !any(==(3), F.cik)
+        @test all(==("operating"), F.profit_source)
+        r2 = copy(raw); r2.op_income = allowmissing(r2.op_income); r2.op_income[2] = missing
+        r2.pretax = fill(15.0, nrow(r2)); r2.interest = fill(5.0, nrow(r2))
+        F2 = compute_firm_rents(r2)
+        @test F2.profit[(F2.cik .== 1652044) .& (F2.year .== 2011)] == [20.0] &&
+              F2.profit_source[(F2.cik .== 1652044) .& (F2.year .== 2011)] == ["ebit"]
+        @test F.K[F.cik .== 1652044] == [80.0, 100.0]           # operating assets, end of the year before
+        y11 = F[F.year .== 2011, :]
+        @test only(unique(y11.rbar)) ≈ (20 + 5) / (80 + 100)
+        @test all(abs(sum(F.rent[F.year .== y])) < 1e-12 for y in 2011:2012)
+        @test F.group[F.cik .== 1652044] == ["big5", "big5"]
+        @test F.net_inv[(F.cik .== 1652044) .& (F.year .== 2012)] == [8.0]
+        @test F.net_inv_stock[(F.cik .== 1652044) .& (F.year .== 2012)] == [10.0]
+        Ft = compute_firm_rents(raw; capital = :tangible)
+        @test Ft.K[Ft.cik .== 2] == [80.0, 80.0]
+        Fr = compute_firm_rents(raw; capital = :rd, rd_depreciation = 0.2, rd_growth = 0.05)
+        S = rd_stock([8.0, 10.0, 12.0]; δ = 0.2, g = 0.05)
+        g11 = Fr[(Fr.cik .== 1652044) .& (Fr.year .== 2011), :]
+        @test only(g11.K) ≈ 80 + S[1]
+        @test only(g11.profit) ≈ 20 + 10 - 0.2 * S[1]
+        @test all(abs(sum(Fr.rent[Fr.year .== y])) < 1e-12 for y in 2011:2012)
+        G = firm_group_rents(F)
+        @test Set(G.group) == Set(["big5", "other"]) && sum(G.firms) == 2
+        @test_throws ArgumentError compute_firm_rents(raw; capital = :book)
+        # Mueller's regression recovers an AR(1) around a permanent rent
+        yv = zeros(30)                  # from 0 towards the permanent level 2/(1 − 0.6) = 5
+        for t in 2:30
+            yv[t] = 2.0 + 0.6 * yv[t - 1]
+        end
+        P = DataFrame(cik = 7, group = "other", year = 1991:2020, y = yv)
+        L = firm_long_run_rents(P, :y)
+        @test nrow(L) == 1 && isapprox(L.λ[1], 0.6; atol = 0.01) && isapprox(L.long_run[1], 5.0; atol = 0.05)
+        @test nrow(firm_long_run_rents(P[1:5, :], :y)) == 0
+        # a gap in the years breaks the lag
+        gap = raw[.!((raw.cik .== 2) .& (raw.year .== 2011)), :]
+        @test count(==(2), compute_firm_rents(gap).cik) == 0
+    end
+
     @testset "Internal battery" begin
         @test test_model()
     end

@@ -82,7 +82,7 @@ antigo com o novo.*
 [`notebooks/`](notebooks/README.md) tem exemplos resolvidos, em inglês, que
 correm offline:
 
-- dezanove notebooks Jupyter, gravados com as saídas para se lerem no GitHub:
+- vinte notebooks Jupyter, gravados com as saídas para se lerem no GitHub:
   fundamentos da acumulação, valores e preços, calibração e choques
   salariais, setores acoplados e diferenciação automática, valorização
   TSSI, crescimento equilibrado, ciclos e caos, taxas de lucro na UE27 a
@@ -98,7 +98,8 @@ correm offline:
   teste do tecnofeudalismo, verificado com valores-trabalho (com o
   trabalho incorporado nas cadeias de abastecimento da UE e do mundo) e
   preços de
-  produção sraffianos;
+  produção sraffianos, e as rendas das empresas cotadas nos EUA, as
+  plataformas face às restantes, a partir das suas contas na SEC;
 - três notebooks Pluto interativos, com sliders: a fronteira
   salário-lucro, a acumulação com acoplamento e choques salariais, e os
   ciclos de acumulação no modelo cruzado.
@@ -314,7 +315,7 @@ marxkapital/
 │   └── notebooks.jl        # teste de fumo: corre todos os notebooks offline
 ├── examples/demo.jl
 ├── notebooks/              # exemplos resolvidos (ver notebooks/README.md)
-│   ├── jupyter/            # dezanove notebooks narrativos, com saídas
+│   ├── jupyter/            # vinte notebooks narrativos, com saídas
 │   └── pluto/              # três notebooks interativos
 ├── docs/LIMITATIONS.md     # leitura obrigatória (+ .pt.md em português)
 ├── docs/NATIONAL_ACCOUNTS.md  # contas nacionais → C, V, S (+ .pt.md)
@@ -352,7 +353,7 @@ raio espectral de `Aᵀ`.
 julia --project=. test/runtests.jl
 ```
 
-860 testes, executados automaticamente em CI (GitHub Actions, Julia 1.10 e 1)
+885 testes, executados automaticamente em CI (GitHub Actions, Julia 1.10 e 1)
 em cada push a `main` — ver `.github/workflows/test.yml`. A CI corre depois
 todos os notebooks (`julia test/notebooks.jl`, ver `notebooks/README.md`). A suite cobre os
 caminhos sintéticos/opt-in por omissão e corre totalmente offline; os

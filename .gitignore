@@ -24,6 +24,8 @@ data/*.xlsx
 !data/figaro_world_labor_values.csv
 !data/figaro_world_embodied_hours.csv
 !data/world_price_levels.csv
+!data/sec_firms.csv
+!data/sec_firm_names.csv
 
 # Saídas / gráficos
 *.png

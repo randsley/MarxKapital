@@ -17,7 +17,7 @@ da reprodução ampliada. É calibrado com dados do Eurostat e da AMECO
 através das suas APIs SDMX oficiais, e os parâmetros de acumulação são
 estimados nas contas setoriais da UE.
 
-- **Estado:** funcional e testado (860 testes em CI, mais uma execução de
+- **Estado:** funcional e testado (885 testes em CI, mais uma execução de
   verificação de todos os notebooks). Os dados por omissão são sintéticos;
   os dados reais são opcionais.
 - **Artigo:** `paper/main.tex`, com todos os números gerados pelos scripts
@@ -69,21 +69,21 @@ Dezanove notebooks Jupyter, guardados já executados (`notebooks/jupyter/`):
 1–6, o modelo: acumulação, valores e preços, calibração e choques, setores
 acoplados e diferenciação automática, valorização TSSI, crescimento, ciclos
 e caos. 7–8, a UE a partir da AMECO: taxas de lucro na UE27 e mobilidade
-do capital entre países. 9–19, o painel setorial da UE: mobilidade setorial
+do capital entre países. 9–20, o painel setorial da UE: mobilidade setorial
 em Portugal e na UE, reinvestimento, taxas de lucro incrementais, o piso do
 investimento com preços de mercado, a mobilidade do capital variável com
 dinâmica conduzida pela TSSI, e as transferências de valor entre setores
 e ramos e o investimento líquido com e sem intangíveis como teste do
 tecnofeudalismo, verificado com valores-trabalho (também com o trabalho
 incorporado nas cadeias de abastecimento da UE e do mundo) e preços de produção
-sraffianos.
+sraffianos, e nas contas das empresas cotadas nos EUA.
 
 Três notebooks Pluto (`notebooks/pluto/`) exploram de forma interativa a
 acumulação, os ciclos e a fronteira salário-lucro.
 
 ## Testes
 
-`test/runtests.jl` (860 testes) corre offline, localmente e em CI (GitHub
+`test/runtests.jl` (885 testes) corre offline, localmente e em CI (GitHub
 Actions, Julia 1.10 e 1, em cada push e pull request para `main`). A CI
 executa também todos os notebooks (`test/notebooks.jl`). Os caminhos com
 rede (`data_source = :eurostat`, `sector_data = :eurostat`,
