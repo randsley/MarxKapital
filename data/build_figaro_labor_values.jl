@@ -23,147 +23,16 @@
 # ============================================================================
 
 include(joinpath(@__DIR__, "..", "src", "MarxKapital.jl"))
-include(joinpath(@__DIR__, "figaro_groups.jl"))
+include(joinpath(@__DIR__, "figaro_common.jl"))
 using Printf
 
-const FLOWS = get(ENV, "FIGARO_FLOWS", "") == "" ?
-              ["NAIO_10_FCP_II1", "NAIO_10_FCP_II2", "NAIO_10_FCP_II3", "NAIO_10_FCP_II4"] :
-              split(ENV["FIGARO_FLOWS"], ",")      # e.g. to try one dataflow
 const OUT_DIR = isempty(ARGS) ? (@__DIR__) : ARGS[1]
-const CACHE = get(ENV, "FIGARO_CACHE", joinpath(homedir(), ".cache", "marxkapital", "figaro"))
-const EU27 = ["AT", "BE", "BG", "CY", "CZ", "DE", "DK", "EE", "EL", "ES", "FI", "FR", "HR", "HU", "IE", "IT",
-              "LT", "LU", "LV", "MT", "NL", "PL", "PT", "RO", "SE", "SI", "SK"]
-const NC, NG = length(EU27), length(GROUPS)
-const CIDX = Dict(c => k for (k, c) in enumerate(EU27))
-const GIDX = Dict(g => k for (k, g) in enumerate(GROUPS))
-idx(c, g) = (CIDX[c] - 1) * NG + GIDX[g]          # position in the 27·23 system
-
-function cached(flow)
-    mkpath(CACHE)
-    f = joinpath(CACHE, lowercase(flow) * ".csv.gz")
-    isfile(f) && return f
-    url = "$EUROSTAT_SDMX_BASE_URL/data/$flow?format=SDMX-CSV&compressed=true"
-    @info "downloading" flow url
-    tmp = f * ".part"
-    run(`curl -s --retry 3 --max-time 7200 -o $tmp $url`)
-    mv(tmp, f)
-    return f
-end
-
-"""Reads one dataflow and adds its years to `T` (year → (Z, leak, va, wages, surplus))."""
-function read_flow!(T, file)
-    gcode = Dict{String, Union{Nothing, Int}}()       # FIGARO code → group index (memoised)
-    gi(code) = get!(() -> (g = group(code); g === nothing ? nothing : GIDX[g]), gcode, code)
-    io = open(`gzip -dc $file`)
-    header = split(readline(io), ',')
-    col(name) = findfirst(==(name), header)
-    iu, ia, cd, co, ty, ov = col("ind_use"), col("ind_ava"), col("c_dest"), col("c_orig"), col("TIME_PERIOD"),
-                             col("OBS_VALUE")
-    n = 0
-    for line in eachline(io)
-        n += 1
-        f = split(line, ',')
-        dest = f[cd]
-        haskey(CIDX, dest) || continue                  # only EU users
-        u = gi(f[iu]); u === nothing && continue        # industries only, no final demand
-        isempty(f[ov]) && continue
-        v = parse(Float64, f[ov])
-        y = parse(Int, f[ty])
-        Z, leak, va, wages, surplus = get!(() -> (zeros(NC * NG, NC * NG), zeros(NC * NG), zeros(NC * NG),
-                                                   zeros(NC * NG), zeros(NC * NG)), T, y)
-        j = (CIDX[dest] - 1) * NG + u
-        orig = f[co]
-        if orig == "DOM"
-            va[j] += v                                  # value added, taxes and adjustments
-            f[ia] == "D1" && (wages[j] += v)            # compensation of employees
-            f[ia] == "B2A3G" && (surplus[j] += v)       # gross operating surplus and mixed income
-        elseif haskey(CIDX, orig)
-            r = gi(f[ia]); r === nothing && continue
-            Z[(CIDX[orig] - 1) * NG + r, j] += v
-        else
-            r = gi(f[ia]); r === nothing && continue
-            leak[j] += v                                # inputs from outside the EU
-        end
-    end
-    close(io)
-    @info "read" file lines = n
-end
-
-"""Hours worked (thousand) by EU country, group and year, with the imputations made."""
-function hours(T)
-    codes = ["TOTAL", "C", "C20", "J", "J58-J60", "J58", "J59_J60", "J61", "J62_J63", "T", NACE_SECTIONS...]
-    H = _fetch_eurostat_sections_by_geo("NAMA_10_A64_E", "A.THS_HW.." * "EMP_DC." * join(EU27, "+");
-                                        readtimeout = 600, codes = codes)
-    years = sort(collect(keys(T)))
-    raw(c, s, y) = get(get(get(H, c, Dict()), s, Dict()), y, missing)
-    out = Dict{Int, Vector{Float64}}()
-    imputed = DataFrame(geo = String[], year = Int[], group = String[], rule = String[])
-    for y in years
-        Z, leak, va = T[y]
-        x = vec(sum(Z; dims = 1)) .+ leak .+ va
-        h = fill(NaN, NC * NG)
-        for c in EU27
-            xi(g) = x[idx(c, g)]
-            # sections other than C and J, as published
-            for g in GROUPS
-                (g in ("C20", "C_other") || startswith(g, "J")) && continue
-                h[idx(c, g)] = coalesce(raw(c, g, y), NaN)
-            end
-            # C: C20 and the rest, split by output where C20 is missing
-            C = raw(c, "C", y); C20 = raw(c, "C20", y)
-            if !ismissing(C)
-                if ismissing(C20)
-                    s = xi("C20") + xi("C_other")
-                    C20 = s > 0 ? C * xi("C20") / s : 0.0
-                    push!(imputed, (c, y, "C20", "share of C by output"))
-                    push!(imputed, (c, y, "C_other", "share of C by output"))
-                end
-                h[idx(c, "C20")] = C20; h[idx(c, "C_other")] = C - C20
-            end
-            # J: the published industries, the residual split by output among the missing ones
-            J = raw(c, "J", y)
-            if !ismissing(J)
-                j58 = raw(c, "J58-J60", y)
-                ismissing(j58) && !ismissing(raw(c, "J58", y)) && !ismissing(raw(c, "J59_J60", y)) &&
-                    (j58 = raw(c, "J58", y) + raw(c, "J59_J60", y))
-                known = Dict("J58-J60" => j58, "J61" => raw(c, "J61", y), "J62_J63" => raw(c, "J62_J63", y))
-                miss = [g for (g, v) in known if ismissing(v)]
-                rest = J - sum(v for (g, v) in known if !ismissing(v); init = 0.0)
-                s = sum(xi(g) for g in miss; init = 0.0)
-                for (g, v) in known
-                    if ismissing(v)
-                        h[idx(c, g)] = s > 0 ? max(rest, 0.0) * xi(g) / s : 0.0
-                        push!(imputed, (c, y, g, "residual of J by output"))
-                    else
-                        h[idx(c, g)] = v
-                    end
-                end
-            end
-        end
-        # anything still missing: the EU's hours per unit of output of the group that year
-        for g in GROUPS
-            k = [idx(c, g) for c in EU27]
-            ok = [i for i in k if !isnan(h[i]) && x[i] > 0]
-            ratio = isempty(ok) ? 0.0 : sum(h[ok]) / sum(x[ok])
-            for c in EU27
-                i = idx(c, g)
-                if isnan(h[i])
-                    h[i] = ratio * x[i]
-                    x[i] > 0 && push!(imputed, (c, y, g, "EU hours per unit of output"))
-                end
-            end
-        end
-        out[y] = h
-    end
-    return out, imputed
-end
+const S = FigaroSystem(EU27)
+idx(c, g) = idx(S, c, g)
 
 function main()
-    T = Dict{Int, NTuple{5, Any}}()
-    for flow in FLOWS
-        read_flow!(T, cached(flow))
-    end
-    H, imputed = hours(T)
+    T = read_table(S)
+    H, imputed = eu_hours(T, S)
     origin = repeat(EU27; inner = NG)
     rows = DataFrame(geo = String[], section = String[], year = Int[], output = Float64[], hours = Float64[],
                      lambda_domestic = Float64[], lambda_eu = Float64[], foreign_share = Float64[],
