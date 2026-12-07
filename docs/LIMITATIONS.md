@@ -958,3 +958,39 @@ revised in later releases. If no release year can be read from
 `LAST UPDATE` (the column is missing or in an unknown format), no year is
 dropped and `fetch_ameco_data` warns that forecasts cannot be identified,
 rather than keeping them silently (`_apply_forecast_rule`).
+
+## 13. Value transfers and rent (the techno-feudalism test) — scope
+
+`compute_value_transfers` and the functions around it (notebooks 15–18)
+measure what each industry produces against what it appropriates from
+national accounts, with these limits:
+
+- **Surplus value from direct hours.** The main measure counts every
+  hour as the same labour (New Interpretation MELT); the transfer `T`
+  then depends on how skilled labour is counted, which is why the
+  wage-weighted variant is reported alongside. The rent, `Π − r̄K`, does
+  not depend on that choice and carries the test.
+- **Industries, not firms.** Platforms are spread across several A64
+  industries (J58, J63, M73, G47); only J58-J60, J61, J62_J63 and C20 are
+  separated, and only where a country publishes their capital stock
+  (16 countries, with Germany, Spain and Denmark from EUKLEMS shares).
+  Ireland and Luxembourg, where much platform profit is booked, publish
+  no capital stock below the section, and Ireland withholds some
+  sections' intellectual-property stock from 2015.
+- **Intangibles.** National accounts count software, databases and R&D
+  as capital. `capital = :K_tangible` removes them from the capital base
+  but still deducts their depreciation from profit. Eurostat no longer
+  publishes depreciation by asset, so net investment in intellectual
+  property (`compute_net_investment`) comes from the change in its stock,
+  which includes other changes in volume.
+- **Benchmarks.** The vertically integrated variant
+  (`vertically_integrate`) uses FIGARO's domestic tables and treats
+  imported inputs, and inputs from the non-market sectors, as costs from
+  outside the system; labour embodied abroad (the inter-country variant)
+  would need the whole world table and hours for every country in it.
+  The Sraffian variant (`sraffian_transfers`) builds its capital matrix
+  `B` by mapping each asset to the industry that produces it, treats
+  every capital good as produced at home, and uses the section's asset
+  composition where an industry has none of its own. FIGARO lags
+  national-accounts revisions, so imported inputs come out slightly
+  negative in a few recent country-years.

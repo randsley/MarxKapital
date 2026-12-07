@@ -980,3 +980,40 @@ ler o ano da edição de `LAST UPDATE` (coluna em falta ou num formato
 desconhecido), não se retira nenhum ano e `fetch_ameco_data` avisa que as
 previsões não podem ser identificadas, em vez de as manter em silêncio
 (`_apply_forecast_rule`).
+
+## 13. Transferências de valor e renda (o teste do tecnofeudalismo) — âmbito
+
+`compute_value_transfers` e as funções à sua volta (notebooks 15–18)
+medem o que cada ramo produz face ao que se apropria a partir das contas
+nacionais, com estes limites:
+
+- **Mais-valia a partir das horas diretas.** A medida principal conta
+  todas as horas como o mesmo trabalho (MELT da New Interpretation); a
+  transferência `T` depende então da forma de contar o trabalho
+  qualificado, e por isso se apresenta também a variante ponderada pelos
+  salários. A renda, `Π − r̄K`, não depende dessa escolha e é ela que
+  sustenta o teste.
+- **Ramos, não empresas.** As plataformas repartem-se por vários ramos
+  A64 (J58, J63, M73, G47); só J58-J60, J61, J62_J63 e C20 são separados,
+  e só onde um país publica o seu stock de capital (16 países, com a
+  Alemanha, Espanha e Dinamarca a partir de quotas do EUKLEMS). A Irlanda
+  e o Luxemburgo, onde se contabiliza muito do lucro das plataformas, não
+  publicam stock de capital abaixo da secção, e a Irlanda omite o stock de
+  propriedade intelectual de algumas secções a partir de 2015.
+- **Intangíveis.** As contas nacionais contam o software, as bases de
+  dados e a I&D como capital. `capital = :K_tangible` retira-os da base de
+  capital, mas continua a deduzir a sua depreciação do lucro. O Eurostat
+  já não publica a depreciação por ativo, pelo que o investimento líquido
+  em propriedade intelectual (`compute_net_investment`) vem da variação do
+  seu stock, que inclui outras variações de volume.
+- **Referências.** A variante verticalmente integrada
+  (`vertically_integrate`) usa os quadros domésticos do FIGARO e trata os
+  inputs importados, e os dos setores não mercantis, como custos de fora
+  do sistema; o trabalho incorporado no estrangeiro (a variante entre
+  países) exigiria o quadro mundial completo e as horas de todos os seus
+  países. A variante sraffiana (`sraffian_transfers`) constrói a matriz de
+  capital `B` atribuindo cada ativo ao ramo que o produz, trata todos os
+  bens de capital como produzidos no país e usa a composição por ativos da
+  secção quando um ramo não tem a sua. O FIGARO atrasa-se face às revisões
+  das contas nacionais, pelo que os inputs importados saem ligeiramente
+  negativos em alguns anos-país recentes.

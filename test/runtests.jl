@@ -997,6 +997,102 @@ include(joinpath(@__DIR__, "..", "src", "MarxKapital.jl"))
         @test_throws ArgumentError split_sections(sec, a64; require = [:employment])
     end
 
+    @testset "Vertically integrated transfers" begin
+        # two sectors: A = [0 0.125; 0.5 0], x = [100, 80]
+        io = DataFrame(geo = ["Z", "Z", "Z"], year = [2001, 2001, 2001], row = ["A", "B", "P1"],
+                       A = [0.0, 50, 100], B = [10.0, 0, 80])
+        c = io_coefficients(io, "Z", 2001, ["A", "B"])
+        @test c.A ≈ [0 0.125; 0.5 0] && c.x == [100, 80]
+        @test io_coefficients(io, "Z", 2002, ["A", "B"]) === nothing
+        @test_throws ArgumentError io_coefficients(io, "Z", 2001, ["A", "C"])
+        two = DataFrame(geo = ["Z", "Z", "Z", "Z"], section = ["A", "B", "A", "B"], year = [2000, 2000, 2001, 2001],
+                        GVA = [1.0, 1, 40, 30], compensation = [0.5, 0.5, 20, 10], CFC = [0.1, 0.1, 4, 6],
+                        capital_stock = [100.0, 100, 1, 1], hours = [1.0, 1, 10, 5])
+        V = compute_value_transfers(two; sections = ["A", "B"])
+        r = vertically_integrate(V, io)
+        D = r.data
+        @test nrow(r.problems) == 0 && nrow(D) == 2
+        M = inv([1 -0.125; -0.5 1])
+        @test D.y ≈ [90, 30]
+        for col in (:L, :W, :VA, :profit, :K, :s, :T, :profit_star, :P_transfer, :rent)
+            @test sum(D[!, col]) ≈ sum(V[!, col]) atol = 1e-9          # totals preserved
+        end
+        @test D.lambda ≈ vec(([10, 5] ./ [100, 80])' * M) && D.L ≈ D.lambda .* D.y
+        @test D.s ≈ D.melt .* D.L .- D.W
+        @test D.rent ≈ D.profit .- D.rbar .* D.K
+        @test D.T ≈ D.P_transfer .+ D.rent && abs(sum(D.T)) < 1e-10 && abs(sum(D.rent)) < 1e-10
+        @test D.rent_K ≈ 100 .* D.rent ./ D.K
+        # no inputs between the sectors: the subsystems are the industries
+        io0 = copy(io); io0.A[2] = 0.0; io0.B[1] = 0.0
+        D0 = vertically_integrate(V, io0).data
+        @test D0.rent ≈ V.rent && D0.T ≈ V.T && D0.lambda ≈ [0.1, 5 / 80]
+        # problems are listed, not raised
+        @test vertically_integrate(V, io[io.row .!= "P1", :]).problems.reason == ["no input-output table"]
+        bad = copy(io); bad.A[2] = 150.0; bad.B[1] = 60.0
+        @test occursin("spectral radius", only(vertically_integrate(V, bad).problems.reason))
+        @test_throws ArgumentError vertically_integrate(select(V, Not(:rent)), io)
+    end
+
+    @testset "Sraffian benchmark" begin
+        # stock-form prices by hand: A = 0, all capital made by sector 1, x = (100, 100),
+        # Π = (30, 10), K = (100, 100): p1 = 0.7/(1 − r), p2 = 0.9 + r·p1, p1 + p2 = 2 ⇒ r = 2/9
+        A0 = zeros(2, 2); B0 = [1.0 1.0; 0 0]; c0 = [0.7, 0.9]
+        u = uniform_profit_rate(A0, B0, c0, [100.0, 100])
+        @test u.r ≈ 2 / 9 && u.p ≈ [0.9, 1.1] && u.R ≈ 1
+        @test compute_production_prices_stock(A0, B0, c0, 2 / 9) ≈ [0.9, 1.1]
+        @test_throws ErrorException compute_production_prices_stock(A0, B0, c0, 1.0)
+        @test_throws DimensionMismatch compute_production_prices_stock(A0, B0, [1.0], 0.1)
+        @test_throws ErrorException uniform_profit_rate(A0, B0, [1.1, 1.0], [100.0, 100])
+
+        raw = DataFrame(geo = fill("Z", 4), section = ["A", "B", "A", "B"], year = [2000, 2000, 2001, 2001],
+                        GVA = [1.0, 1, 50, 30], compensation = [0.5, 0.5, 20, 20], CFC = [0.0, 0, 0, 0],
+                        capital_stock = [100.0, 100, 1, 1], hours = [1.0, 1, 10, 10])
+        V = compute_value_transfers(raw; sections = ["A", "B"])
+        io = DataFrame(geo = fill("Z", 3), year = fill(2001, 3), row = ["A", "B", "P1"], A = [0.0, 0, 100],
+                       B = [0.0, 0, 100])
+        sh = DataFrame(geo = ["Z", "Z"], section = ["A", "B"], year = [2000, 2000], producer = ["A", "A"],
+                       share = [1.0, 1.0])
+        S = sraffian_transfers(V, io, sh)
+        D = S.data
+        @test nrow(S.problems) == 0 && D.r ≈ fill(2 / 9, 2) && D.p ≈ [0.9, 1.1]
+        @test D.K_p ≈ [90, 90] && D.rent_S ≈ [10, -10] && D.rent ≈ [10, -10]
+        @test D.rent_S_K ≈ 100 .* D.rent_S ./ D.K_p
+
+        # with inputs between the sectors and capital from both: Σ rent_S = 0, and equal
+        # rates at market prices give p = 1 and no rent
+        io2 = DataFrame(geo = fill("Z", 3), year = fill(2001, 3), row = ["A", "B", "P1"], A = [10.0, 20, 100],
+                        B = [5.0, 15, 100])
+        sh2 = DataFrame(geo = fill("Z", 4), section = ["A", "A", "B", "B"], year = fill(2000, 4),
+                        producer = ["A", "B", "A", "B"], share = [0.3, 0.7, 0.6, 0.4])
+        D2 = sraffian_transfers(V, io2, sh2).data
+        @test abs(sum(D2.rent_S)) < 1e-8 && D2.r[1] > 0
+        eq = copy(raw); eq.GVA[3:4] .= [40.0, 40.0]
+        Ve = compute_value_transfers(eq; sections = ["A", "B"])
+        De = sraffian_transfers(Ve, io2, sh2).data
+        @test De.p ≈ [1, 1] && De.r ≈ De.rbar && maximum(abs, De.rent_S) < 1e-6
+
+        @test sraffian_transfers(V, io2, sh2[sh2.section .== "A", :]).problems.reason == ["no capital shares"]
+        @test_throws ArgumentError sraffian_transfers(compute_value_transfers(raw; sections = ["A", "B"],
+                                                                               capital = :KV), io2, sh2)
+
+        # capital_by_producer: an industry's own asset row, its IPP share from the data
+        assets = DataFrame(geo = ["Z", "Z"], industry = ["J", "C"], year = [2000, 2000],
+                           total = [100.0, 200], construction = [20.0, 100], machinery = [30.0, 80],
+                           cultivated = [missing, 0.0], IPP = [50.0, 20], RD = [10.0, missing],
+                           software = [30.0, missing])
+        dat = DataFrame(geo = ["Z", "Z", "Z"], section = ["J62_J63", "C_other", "F"], year = [2000, 2000, 2000],
+                        capital_stock = [10.0, 50, 5], capital_IPP = [8.0, missing, missing])
+        secs = ["A", "C_other", "F", "J58-J60", "J62_J63", "M"]
+        cb = capital_by_producer(dat, assets; sections = secs)
+        j = Dict(r.producer => r.share for r in eachrow(cb[cb.section .== "J62_J63", :]))
+        @test sum(values(j)) ≈ 1 && j["F"] ≈ 0.2 * 0.2 / 0.5      # construction scaled to the non-IPP 20%
+        @test j["J62_J63"] ≈ 0.8 * 0.6 && j["M"] ≈ 0.8 * 0.2 && j["J58-J60"] ≈ 0.8 * 0.2
+        c2 = Dict(r.producer => r.share for r in eachrow(cb[cb.section .== "C_other", :]))
+        @test c2["F"] ≈ 0.5 && c2["C_other"] ≈ 0.4 && c2["M"] ≈ 0.1 * 10 / 50      # the overall median split
+        @test !("F" in cb.section)                                  # no asset row for F
+        @test_throws ArgumentError capital_by_producer(dat, assets; sections = ["A", "F"])
+    end
+
     @testset "Net investment" begin
         am = DataFrame(country = ["X", "X", "Y"], year = [2000, 2001, 2000], GFCF = [30.0, 25, missing],
                        CFC = [20.0, 20, 5], GDP_current = [120.0, 140, 50])

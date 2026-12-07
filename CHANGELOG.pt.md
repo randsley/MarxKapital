@@ -21,6 +21,23 @@ Formato baseado em Keep a Changelog. Versionamento semântico.
   (trabalho complexo reduzido a simples), o que dá uma taxa de mais-valia
   igual, `s = W·ΣΠ/ΣW`; `rent` é igual nos dois casos. `Σ T = 0` e
   `Σ rent = 0` em cada país-ano (testado).
+- Valores-trabalho e preços de produção (fase 5 do teste do
+  tecnofeudalismo). `data/figaro_domestic.csv`
+  (`data/build_figaro_domestic.jl`): os blocos domésticos dos quadros
+  input-output FIGARO do Eurostat, 26 países, 2010–2024, somados aos ramos
+  do teste. `data/eurostat_eu_assets.csv` (`data/build_eurostat_assets.jl`):
+  stocks líquidos de capital por ativo. `io_coefficients` e
+  `vertically_integrate` (subsistemas verticalmente integrados, com os
+  valores-trabalho `λ`); `capital_by_producer` e `sraffian_transfers`
+  (renda face aos preços de produção, com uma matriz de capital
+  construída); em `src/analysis.jl`, `compute_production_prices_stock`
+  (`p = pA + r·pB + c`) e `uniform_profit_rate`, sem alterar
+  `compute_production_prices`. Notebook 18, *Labour values and prices of
+  production*: a ordenação das rendas dos ramos quase não muda com
+  qualquer das referências (correlações de ordem 0,98 e 0,99); a renda
+  mediana das atividades de informática é 14% do capital na referência
+  simples, 9% no seu subsistema e 16% aos preços de produção. O
+  `docs/LIMITATIONS.pt.md` ganha a secção 13 sobre o âmbito do teste.
 - Investimento líquido (`src/value_transfers.jl`):
   `compute_net_investment_ratio` (o agregado de Durand,
   `(GFCF − CFC)/(GDP − CFC)`, a partir do extrato AMECO) e

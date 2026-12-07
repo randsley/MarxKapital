@@ -391,3 +391,273 @@ function net_investment_by_country(N::AbstractDataFrame; check::Bool = false)
     A.ratio_GFCF_IPP = A.GFCF_IPP ./ A.NVA
     return sort!(A, [:geo, :year])
 end
+
+"""
+    io_coefficients(io, geo, year, sections)
+
+The domestic input coefficients `A` (`sections × sections`, `A[i, j]` =
+input of `i` per unit of output of `j`) and gross output `x` of one
+country-year, from a table laid out as `data/figaro_domestic.csv` (columns
+`geo, year, row` and one column per group; supplier rows named like the
+groups, output in row `P1`). Inputs from groups outside `sections` are left
+out, like imports. Returns `(A, x)`, or `nothing` if the country-year or an
+output is missing.
+"""
+function io_coefficients(io::AbstractDataFrame, geo, year, sections)
+    secs = String.(collect(sections))
+    d = io[(String.(io.geo) .== geo) .& (io.year .== year), :]
+    nrow(d) == 0 && return nothing
+    for s in secs
+        s in names(d) || throw(ArgumentError("the input-output table has no column $s"))
+    end
+    rowidx = Dict(String(r) => i for (i, r) in enumerate(d.row))
+    (haskey(rowidx, "P1") && all(s -> haskey(rowidx, s), secs)) || return nothing
+    x = [d[rowidx["P1"], s] for s in secs]
+    any(v -> ismissing(v) || !(v > 0), x) && return nothing
+    x = Float64.(x)
+    Z = [Float64(coalesce(d[rowidx[i], j], 0.0)) for i in secs, j in secs]
+    return (A = Z ./ x', x = x)
+end
+
+"""
+    vertically_integrate(V, io)
+
+The value-transfer decomposition of `compute_value_transfers` for
+vertically integrated sectors (Pasinetti's subsystems) instead of
+industries: each sector carries the labour, wages, profit and capital of
+the domestic industries that supply it, directly and indirectly, in
+proportion to what its net output requires. With `A` and `x` from
+`io_coefficients` for the sections of `V` (inputs from other sections and
+imports treated as outside the system), net output `y = (I − A)x` and the
+Leontief inverse `M = (I − A)⁻¹`, every additive column `q` of `V` (`L, W,
+VA, profit, K, s, T, profit_star, P_transfer, rent`) becomes
+`(q ./ x)ᵀ·M·diag(y)`. The column sums are unchanged, and so are the MELT
+and `r̄`, so `Σ T = Σ rent = 0` still hold, and `L` of a subsystem is
+`λ·y` with the vertically integrated labour coefficients `λ = (L ./ x)ᵀM`
+(design §3.1: labour values, here thousand hours per million euros).
+
+Country-years without a table, or where the check fails (spectral radius
+of `A` ≥ 1, a negative entry of `M` or of `y`), are left out and listed.
+Returns `(data, problems)`: the panel, with the columns of `V` that
+`compute_value_transfers` returns plus `lambda` and `y`, and a DataFrame
+`geo, year, reason`.
+"""
+function vertically_integrate(V::AbstractDataFrame, io::AbstractDataFrame)
+    additive = [:L, :W, :VA, :profit, :K, :s, :T, :profit_star, :P_transfer, :rent]
+    keep = [:geo, :section, :year, :L, :W, :VA, :profit, :K, :melt, :s, :T, :rbar, :profit_star, :P_transfer,
+            :rent, :rent_share, :rent_K, :rent_total]
+    for c in keep
+        string(c) in names(V) || throw(ArgumentError("V has no column $c (use compute_value_transfers)"))
+    end
+    out = DataFrame([c => (c in (:geo, :section) ? String[] : c == :year ? Int[] : Float64[]) for c in keep])
+    out.lambda = Float64[]; out.y = Float64[]
+    problems = DataFrame(geo = String[], year = Int[], reason = String[])
+    for d in groupby(V, [:geo, :year]; sort = true)
+        g, yr = String(d.geo[1]), Int(d.year[1])
+        secs = String.(d.section)
+        c = io_coefficients(io, g, yr, secs)
+        if c === nothing
+            push!(problems, (g, yr, "no input-output table"))
+            continue
+        end
+        A, x = c
+        ρ = maximum(abs, eigvals(A))
+        if !(ρ < 1)
+            push!(problems, (g, yr, "spectral radius $(round(ρ; digits = 3)) ≥ 1"))
+            continue
+        end
+        M = inv(I - A)
+        y = x .- A * x
+        if any(<(-1e-9), M) || any(<(0), y)
+            push!(problems, (g, yr, any(<(0), y) ? "negative net output" : "Hawkins–Simon fails"))
+            continue
+        end
+        vi = Dict(col => vec((Float64.(d[!, col]) ./ x)' * M) .* y for col in additive)
+        λ = vec((Float64.(d.L) ./ x)' * M)
+        ΣΠ = sum(vi[:profit])
+        for i in eachindex(secs)
+            push!(out, (; geo = g, section = secs[i], year = yr, (col => vi[col][i] for col in additive)...,
+                        melt = d.melt[i], rbar = d.rbar[i], rent_share = vi[:rent][i] / vi[:profit][i],
+                        rent_K = 100 * vi[:rent][i] / vi[:K][i], rent_total = vi[:rent][i] / ΣΠ,
+                        lambda = λ[i], y = y[i]))
+        end
+    end
+    return (data = out, problems = problems)
+end
+
+# the industry that produces each type of asset, for `capital_by_producer`:
+# buildings and structures by construction, machinery and equipment by
+# manufacturing other than chemicals, cultivated assets by agriculture, R&D by
+# professional and scientific services, software and databases by IT
+# services, other intellectual property (originals, mineral exploration) by
+# publishing and broadcasting
+const ASSET_PRODUCERS = ["construction" => "F", "machinery" => "C_other", "cultivated" => "A",
+                         "RD" => "M", "software" => "J62_J63", "other_IPP" => "J58-J60"]
+# where a producer is not among the sections, its parent section
+const _PRODUCER_PARENT = Dict("C_other" => "C", "C20" => "C", "J62_J63" => "J", "J58-J60" => "J", "J61" => "J")
+
+"""
+    capital_by_producer(data, assets; sections)
+
+The composition of each sector's net capital stock by the industry that
+produces it, the basis of the capital matrix `B` of `sraffian_transfers`.
+`data` is a sectoral extract with `geo, section, year, capital_stock` (and
+optionally `capital_IPP`), e.g. the output of `split_sections`; `assets` is
+`data/eurostat_eu_assets.csv` (stocks by asset of each section or A64
+industry). Each asset goes to its producer in `ASSET_PRODUCERS` (to the
+parent section, e.g. `C` or `J`, if the producer is not among `sections`).
+
+The shares come from the industry's own row of `assets`, or its parent
+section's (`C_other` uses `C`). Where a country doesn't split intellectual
+property into R&D and software, the median split of the same industry over
+the countries and years that do is used (of every industry, if none does). Where `data` has `capital_IPP`,
+the industry's own IPP share replaces the asset table's, and the other
+shares are scaled to the rest; machinery takes any remainder (weapons
+systems). These are assumptions: capital goods are treated as produced at
+home, whatever their origin.
+
+Returns a long DataFrame `geo, section, year, producer, share`, the shares
+of each sector-year summing to 1; sector-years without asset data are
+absent.
+"""
+function capital_by_producer(data::AbstractDataFrame, assets::AbstractDataFrame; sections)
+    secs = String.(collect(sections))
+    producer(p) = p in secs ? p : get(_PRODUCER_PARENT, p, p)
+    for (_, p) in ASSET_PRODUCERS
+        producer(p) in secs || throw(ArgumentError("the producer of an asset, $p, is not among the sections"))
+    end
+    num(v) = ismissing(v) ? missing : Float64(v)
+    arow = Dict((String(r.geo), String(r.industry), Int(r.year)) => r for r in eachrow(assets))
+    # median split of IPP into R&D and software, per industry
+    split_med = Dict{String, Tuple{Float64, Float64}}()
+    okall = .!ismissing.(assets.IPP) .& .!ismissing.(assets.RD) .& .!ismissing.(assets.software) .&
+            (coalesce.(assets.IPP, 0.0) .> 0)
+    any(okall) || throw(ArgumentError("no row of assets splits intellectual property into R&D and software"))
+    split_all = (median(assets.RD[okall] ./ assets.IPP[okall]), median(assets.software[okall] ./ assets.IPP[okall]))
+    for d in groupby(assets, :industry)
+        ok = .!ismissing.(d.IPP) .& .!ismissing.(d.RD) .& .!ismissing.(d.software) .& (coalesce.(d.IPP, 0.0) .> 0)
+        any(ok) && (split_med[String(d.industry[1])] = (median(d.RD[ok] ./ d.IPP[ok]), median(d.software[ok] ./ d.IPP[ok])))
+    end
+    has_ipp = "capital_IPP" in names(data)
+    out = DataFrame(geo = String[], section = String[], year = Int[], producer = String[], share = Float64[])
+    for r in eachrow(data)
+        s = String(r.section)
+        s in secs || continue
+        g, y = String(r.geo), Int(r.year)
+        code = s == "C_other" ? "C" : s
+        a = get(arow, (g, code, y), nothing)
+        (a === nothing || ismissing(a.total) || ismissing(a.construction) || ismissing(a.machinery) ||
+         ismissing(a.IPP)) && (code = get(_PRODUCER_PARENT, s, s); a = get(arow, (g, code, y), nothing))
+        (a === nothing || any(ismissing, (a.total, a.construction, a.machinery, a.IPP)) || !(a.total > 0)) && continue
+        tot = Float64(a.total)
+        sh = Dict("construction" => a.construction / tot, "cultivated" => coalesce(num(a.cultivated), 0.0) / tot)
+        ipp = a.IPP / tot
+        if has_ipp && !ismissing(r.capital_IPP) && !ismissing(r.capital_stock) && r.capital_stock > 0
+            new = r.capital_IPP / r.capital_stock
+            rest = 1 - ipp
+            scale = rest > 0 ? (1 - new) / rest : 0.0
+            sh["construction"] *= scale; sh["cultivated"] *= scale
+            ipp = new
+        end
+        sh["machinery"] = 1 - ipp - sh["construction"] - sh["cultivated"]
+        rd, sw = if !ismissing(a.RD) && !ismissing(a.software) && a.IPP > 0
+            (a.RD / a.IPP, a.software / a.IPP)
+        else
+            get(split_med, code, get(split_med, get(_PRODUCER_PARENT, code, code), split_all))
+        end
+        sh["RD"] = ipp * rd; sh["software"] = ipp * sw; sh["other_IPP"] = ipp * max(0.0, 1 - rd - sw)
+        total = sum(values(sh))
+        for (asset, p) in ASSET_PRODUCERS
+            v = max(sh[asset], 0.0) / max(total, eps())
+            v > 0 && push!(out, (g, s, y, producer(p), v))
+        end
+    end
+    return combine(groupby(out, [:geo, :section, :year, :producer]), :share => sum => :share)
+end
+
+"""
+    sraffian_transfers(V, io, shares)
+
+The Sraffian benchmark for the rent of `compute_value_transfers` (with
+`capital = :K`): instead of valuing each sector's capital at market prices
+and applying the average rate `r̄`, solve for prices of production in stock
+form, `p = pA + r·pB + c` (`compute_production_prices_stock`), with `A` and
+gross output `x` from `io_coefficients`, the capital matrix
+`B[i, j] = share of capital good i in j's stock × K_j / x_j` (the stock of
+the year before, as in `V`; `shares` from `capital_by_producer`, of the
+year before), and `c` every cost of a sector other than its profit
+(`1 − Σᵢ A[i, j] − Π_j/x_j`), so that market prices of one solve the same
+equation with each sector's actual profit. The rate `r` is the one at which
+net output `y = (I − A)x` is worth the same at both sets of prices
+(`uniform_profit_rate`). Then
+
+    rent_S = Π − r·K_p,  K_p = (pB)·x  (capital at prices of production),
+
+and `Σ rent_S = 0` exactly, as for the simple rent. The two rents differ
+only because capital goods are revalued at prices of production: a sector
+whose capital goods are produced by sectors earning a rent (software,
+say) has its capital, and so the profit it should earn, valued lower.
+
+Country-years without a table or shares, or where the system fails a
+check (spectral radius, negative net output, no positive rate), are listed
+in `problems`. Returns `(data, problems)`: `geo, section, year, profit, K,
+K_p, r, rbar, p, rent, rent_S, rent_K, rent_S_K` (`rent_S_K = 100·rent_S/K_p`)
+and `geo, year, reason`.
+"""
+function sraffian_transfers(V::AbstractDataFrame, io::AbstractDataFrame, shares::AbstractDataFrame)
+    for c in (:geo, :section, :year, :profit, :K, :rbar, :profit_star, :rent, :rent_K)
+        string(c) in names(V) || throw(ArgumentError("V has no column $c (use compute_value_transfers)"))
+    end
+    all(isapprox.(V.profit_star, V.rbar .* V.K; rtol = 1e-9, atol = 1e-9)) ||
+        throw(ArgumentError("sraffian_transfers needs V from compute_value_transfers with capital = :K"))
+    sh = Dict{Tuple{String, String, Int}, Vector{Pair{String, Float64}}}()
+    for r in eachrow(shares)
+        push!(get!(sh, (String(r.geo), String(r.section), Int(r.year)), Pair{String, Float64}[]),
+              String(r.producer) => Float64(r.share))
+    end
+    out = DataFrame(geo = String[], section = String[], year = Int[], profit = Float64[], K = Float64[],
+                    K_p = Float64[], r = Float64[], rbar = Float64[], p = Float64[], rent = Float64[],
+                    rent_S = Float64[], rent_K = Float64[], rent_S_K = Float64[])
+    problems = DataFrame(geo = String[], year = Int[], reason = String[])
+    for d in groupby(V, [:geo, :year]; sort = true)
+        g, yr = String(d.geo[1]), Int(d.year[1])
+        secs = String.(d.section)
+        n = length(secs)
+        c = io_coefficients(io, g, yr, secs)
+        if c === nothing
+            push!(problems, (g, yr, "no input-output table")); continue
+        end
+        A, x = c
+        idx = Dict(s => i for (i, s) in enumerate(secs))
+        if !all(s -> haskey(sh, (g, s, yr - 1)), secs)
+            push!(problems, (g, yr, "no capital shares")); continue
+        end
+        B = zeros(n, n)
+        for (j, s) in enumerate(secs), (p, v) in sh[(g, s, yr - 1)]
+            haskey(idx, p) || throw(ArgumentError("producer $p is not among the sections of V"))
+            B[idx[p], j] += v * d.K[j] / x[j]
+        end
+        Π = Float64.(d.profit)
+        cost = 1 .- vec(sum(A; dims = 1)) .- Π ./ x
+        y = x .- A * x
+        if any(<(0), y)
+            push!(problems, (g, yr, "negative net output")); continue
+        end
+        if !(maximum(abs, eigvals(A)) < 1)
+            push!(problems, (g, yr, "spectral radius of A ≥ 1")); continue
+        end
+        sol = try
+            uniform_profit_rate(A, B, cost, y)
+        catch err
+            err isa ErrorException || rethrow()
+            push!(problems, (g, yr, err.msg)); continue
+        end
+        Kp = vec(sol.p' * B) .* x
+        rS = Π .- sol.r .* Kp
+        for i in 1:n
+            push!(out, (g, secs[i], yr, Π[i], d.K[i], Kp[i], sol.r, d.rbar[i], sol.p[i], d.rent[i], rS[i],
+                        d.rent_K[i], 100 * rS[i] / Kp[i]))
+        end
+    end
+    return (data = out, problems = problems)
+end

@@ -187,6 +187,63 @@ function compute_production_prices(A, l, w, r_bar)
 end
 
 """
+    compute_production_prices_stock(A, B, c, r)
+
+Prices of production in stock form, `p = pA + r·pB + c`, for an
+input-output system with `A[i, j]` the input of `i` and `B[i, j]` the stock
+of capital good `i` per unit of output of `j`, other costs `c` per unit of
+output (wages and anything not produced in the system) and a uniform rate
+of profit `r` on capital valued at the same prices: `p = cᵀ(I − A − rB)⁻¹`.
+Errors unless `ρ(A + rB) < 1` (the maximum rate `R` is where it reaches 1).
+Unlike `compute_production_prices`, `A` is in input-output orientation
+(columns are using industries) and capital is a stock, not advanced for one
+period. Returns `p` as a vector.
+"""
+function compute_production_prices_stock(A::AbstractMatrix, B::AbstractMatrix, c::AbstractVector, r::Real)
+    n = size(A, 1)
+    (size(A) == (n, n) && size(B) == (n, n) && length(c) == n) ||
+        throw(DimensionMismatch("A and B must be n × n and c of length n"))
+    M = A .+ r .* B
+    ρ = maximum(abs, eigvals(M))
+    ρ < 1 || error("ρ(A + rB) = $(round(ρ; digits = 4)) ≥ 1 at r = $r: above the maximum rate of profit")
+    return vec(c' / (I - M))
+end
+
+"""
+    uniform_profit_rate(A, B, c, y; tol = 1e-12)
+
+The uniform rate of profit `r` and prices of production `p`
+(`compute_production_prices_stock`) at which net output `y` is worth the
+same as at market prices of one: `p·y = Σy`. `p·y` rises with `r` from
+`c·(I − A)⁻¹y` at `r = 0` to infinity at the maximum rate
+`R = 1/ρ(B(I − A)⁻¹)`, so the root is found by bisection; it exists when
+`c·(I − A)⁻¹y < Σy` (positive total profit when `c` is every cost but
+profit). Returns `(r, p, R)`.
+"""
+function uniform_profit_rate(A::AbstractMatrix, B::AbstractMatrix, c::AbstractVector, y::AbstractVector; tol = 1e-12)
+    n = size(A, 1)
+    L = inv(I - A)
+    ρB = maximum(abs, eigvals(B * L))
+    R = ρB > 0 ? 1 / ρB : Inf
+    target = sum(y)
+    f(r) = dot(compute_production_prices_stock(A, B, c, r), y) - target
+    f(0.0) < 0 || error("no positive rate of profit: prices at r = 0 already exceed market prices")
+    lo, hi = 0.0, isfinite(R) ? R * (1 - 1e-12) : 1.0
+    if !isfinite(R)
+        while f(hi) < 0
+            hi *= 2
+            hi > 1e6 && error("no rate of profit found")
+        end
+    end
+    while hi - lo > tol * max(1.0, hi)
+        mid = (lo + hi) / 2
+        f(mid) < 0 ? (lo = mid) : (hi = mid)
+    end
+    r = (lo + hi) / 2
+    return (r = r, p = compute_production_prices_stock(A, B, c, r), R = R)
+end
+
+"""
     transformation_problem(N=3)
 
 Analyzes the transformation of values into prices for several profit rates

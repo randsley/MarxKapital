@@ -84,7 +84,7 @@ one.*
 [`notebooks/`](notebooks/README.md) has worked examples, in English, that
 run offline:
 
-- seventeen Jupyter notebooks, committed with their outputs so they can be read on
+- eighteen Jupyter notebooks, committed with their outputs so they can be read on
   GitHub: accumulation basics, values and prices, calibration and wage
   shocks, coupled sectors and automatic differentiation, TSSI valuation,
   balanced growth, cycles and chaos, profit rates across the EU27 from
@@ -96,7 +96,8 @@ run offline:
   floor on investment and reinvestment at market prices, and the mobility
   of variable capital and accumulation at historical cost (TSSI), and value
   transfers between sectors and industries and net investment with and
-  without intangibles as a test of techno-feudalism;
+  without intangibles as a test of techno-feudalism, checked against labour
+  values and Sraffian prices of production;
 - three interactive Pluto notebooks with sliders: the wage–profit frontier,
   accumulation with coupling and wage shocks, and accumulation cycles in
   the cross-dual model.
@@ -314,7 +315,7 @@ marxkapital/
 │   └── notebooks.jl        # smoke test: runs every notebook offline
 ├── examples/demo.jl
 ├── notebooks/              # worked examples (see notebooks/README.md)
-│   ├── jupyter/            # seventeen narrative notebooks, with outputs
+│   ├── jupyter/            # eighteen narrative notebooks, with outputs
 │   └── pluto/              # three interactive notebooks
 ├── docs/LIMITATIONS.md     # required reading (+ .pt.md in Portuguese)
 ├── docs/NATIONAL_ACCOUNTS.md  # national accounts → C, V, S (+ .pt.md)
@@ -352,7 +353,7 @@ derived from the spectral radius of `Aᵀ`.
 julia --project=. test/runtests.jl
 ```
 
-788 tests, run automatically in CI (GitHub Actions, Julia 1.10 and 1) on
+829 tests, run automatically in CI (GitHub Actions, Julia 1.10 and 1) on
 every push to `main` — see `.github/workflows/test.yml`. CI then runs every
 notebook (`julia test/notebooks.jl`, see `notebooks/README.md`). The suite covers
 the default synthetic/opt-in paths and runs fully offline; the real-data

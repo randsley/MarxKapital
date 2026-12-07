@@ -17,7 +17,7 @@ da reprodução ampliada. É calibrado com dados do Eurostat e da AMECO
 através das suas APIs SDMX oficiais, e os parâmetros de acumulação são
 estimados nas contas setoriais da UE.
 
-- **Estado:** funcional e testado (788 testes em CI, mais uma execução de
+- **Estado:** funcional e testado (829 testes em CI, mais uma execução de
   verificação de todos os notebooks). Os dados por omissão são sintéticos;
   os dados reais são opcionais.
 - **Artigo:** `paper/main.tex`, com todos os números gerados pelos scripts
@@ -57,31 +57,32 @@ estimados nas contas setoriais da UE.
   trabalhadores por conta própria imputados; os anos de previsão da
   Comissão retirados.
 - **Extratos estáticos, offline:** `data/ameco_eu27.csv` (notebooks 7–8,
-  Secção 6.1 do artigo) e `data/eurostat_eu_sectors.csv` (notebooks 9–17,
+  Secção 6.1 do artigo) e `data/eurostat_eu_sectors.csv` (notebooks 9–18,
   Secção 5.8 do artigo), cada um reconstruído pelo seu script em `data/`.
 - **Por omissão:** dados sintéticos e pesos setoriais fixos, para que os
   testes corram offline.
 
 ## Notebooks
 
-Dezassete notebooks Jupyter, guardados já executados (`notebooks/jupyter/`):
+Dezoito notebooks Jupyter, guardados já executados (`notebooks/jupyter/`):
 
 1–6, o modelo: acumulação, valores e preços, calibração e choques, setores
 acoplados e diferenciação automática, valorização TSSI, crescimento, ciclos
 e caos. 7–8, a UE a partir da AMECO: taxas de lucro na UE27 e mobilidade
-do capital entre países. 9–17, o painel setorial da UE: mobilidade setorial
+do capital entre países. 9–18, o painel setorial da UE: mobilidade setorial
 em Portugal e na UE, reinvestimento, taxas de lucro incrementais, o piso do
 investimento com preços de mercado, a mobilidade do capital variável com
 dinâmica conduzida pela TSSI, e as transferências de valor entre setores
 e ramos e o investimento líquido com e sem intangíveis como teste do
-tecnofeudalismo.
+tecnofeudalismo, verificado com valores-trabalho e preços de produção
+sraffianos.
 
 Três notebooks Pluto (`notebooks/pluto/`) exploram de forma interativa a
 acumulação, os ciclos e a fronteira salário-lucro.
 
 ## Testes
 
-`test/runtests.jl` (788 testes) corre offline, localmente e em CI (GitHub
+`test/runtests.jl` (829 testes) corre offline, localmente e em CI (GitHub
 Actions, Julia 1.10 e 1, em cada push e pull request para `main`). A CI
 executa também todos os notebooks (`test/notebooks.jl`). Os caminhos com
 rede (`data_source = :eurostat`, `sector_data = :eurostat`,

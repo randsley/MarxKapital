@@ -20,6 +20,22 @@ Format based on Keep a Changelog. Semantic versioning.
   weights hours by relative wages (complex labour reduced to simple), which
   gives an equal rate of surplus value, `s = W·ΣΠ/ΣW`; `rent` is the same
   either way. `Σ T = 0` and `Σ rent = 0` in every country-year (tested).
+- Labour values and prices of production (Phase 5 of the techno-feudalism
+  test). `data/figaro_domestic.csv` (`data/build_figaro_domestic.jl`):
+  the domestic blocks of Eurostat's FIGARO input-output tables, 26
+  countries, 2010–2024, summed to the test's industries.
+  `data/eurostat_eu_assets.csv` (`data/build_eurostat_assets.jl`): net
+  capital stocks by asset. `io_coefficients` and `vertically_integrate`
+  (vertically integrated subsystems, with labour values `λ`);
+  `capital_by_producer` and `sraffian_transfers` (rent against prices of
+  production with a constructed capital matrix); in `src/analysis.jl`,
+  `compute_production_prices_stock` (`p = pA + r·pB + c`) and
+  `uniform_profit_rate`, leaving `compute_production_prices` unchanged.
+  Notebook 18, *Labour values and prices of production*: the ranking of
+  the industries' rents is almost unchanged under either benchmark (rank
+  correlations 0.98 and 0.99); IT services' median rent is 14% of capital
+  on the simple benchmark, 9% for its subsystem and 16% at prices of
+  production. `docs/LIMITATIONS.md` gains section 13 on the test's scope.
 - Net investment (`src/value_transfers.jl`): `compute_net_investment_ratio`
   (Durand's aggregate, `(GFCF − CFC)/(GDP − CFC)`, from the AMECO extract)
   and `compute_net_investment`/`net_investment_by_country` (net investment

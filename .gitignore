@@ -17,6 +17,8 @@ data/*.xlsx
 !data/eurostat_eu_sectors.csv
 !data/eurostat_eu_a64.csv
 !data/euklems_capital_shares.csv
+!data/figaro_domestic.csv
+!data/eurostat_eu_assets.csv
 
 # Saídas / gráficos
 *.png
