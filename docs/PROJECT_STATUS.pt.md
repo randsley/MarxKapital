@@ -75,7 +75,7 @@ investimento com preços de mercado, a mobilidade do capital variável com
 dinâmica conduzida pela TSSI, e as transferências de valor entre setores
 e ramos e o investimento líquido com e sem intangíveis como teste do
 tecnofeudalismo, verificado com valores-trabalho (também com o trabalho
-incorporado nas cadeias de abastecimento da UE) e preços de produção
+incorporado nas cadeias de abastecimento da UE e do mundo) e preços de produção
 sraffianos.
 
 Três notebooks Pluto (`notebooks/pluto/`) exploram de forma interativa a

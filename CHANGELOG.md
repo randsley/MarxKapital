@@ -24,8 +24,16 @@ Format based on Keep a Changelog. Semantic versioning.
   and the transfer `T = profit − s` with hours valued at the MELT of the
   country where they are worked or at one MELT for the whole system; the
   extract carries both, for the EU and the domestic systems.
-- Notebook 19, labour embodied across the EU: labour values with the EU's
-  supply chains, and transfers at national and EU-wide MELTs.
+- Notebook 19, labour embodied across the EU and the world: labour values
+  with the EU's and the world's supply chains, and transfers at national,
+  EU-wide and world MELTs.
+- `data/figaro_world_labor_values.csv` and
+  `data/figaro_world_embodied_hours.csv` (`data/build_figaro_world_labor_values.jl`):
+  the same over FIGARO's whole table, 50 areas, 2010–2022, with persons
+  employed from the OECD's Trade in Employment database (cached outside the
+  repository; the OECD's API may need the file saved from a browser) and
+  the ILO's modelled estimates, and the ILO's hours per person. The FIGARO
+  reading code moves to `data/figaro_common.jl`.
 - Working paper on the techno-feudalism debate (`paper/technofeudalism/`).
   `technofeudalism.jl` runs every specification of the value-transfer test
   (net or gross profit; capital `K`, `K + V` or tangible; the self-employed

@@ -988,9 +988,15 @@ national accounts, with these limits:
   imported inputs, and inputs from the non-market sectors, as costs from
   outside the system. The inter-country labour values
   (`international_labor_values`, `data/figaro_labor_values.csv`) count
-  the labour embodied in inputs from other EU countries, but inputs from
-  outside the EU still carry no labour: Eurostat publishes hours for EU
-  countries only, so the world variant needs another source of hours.
+  the labour embodied in inputs from other EU countries; the world variant
+  (`data/figaro_world_labor_values.csv`, 2010–2022) adds the rest of
+  FIGARO's table, with persons employed from the OECD's Trade in
+  Employment database for 18 countries and from the ILO's modelled
+  estimates for the Western Balkans and the rest of the world (the world
+  less every FIGARO country). There, hours per person are the ILO's
+  country average in every industry, the rest of the world is a residual,
+  and output is valued at market exchange rates, which widens the gaps in
+  value added per hour that a common MELT turns into transfers.
   Hours missing for a few industries (Estonia, Luxembourg, Malta, Sweden's
   chemicals) are imputed from output. The transfers across borders
   (`international_transfers`) use FIGARO's own value added: profit is

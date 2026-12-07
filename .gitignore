@@ -21,6 +21,8 @@ data/*.xlsx
 !data/eurostat_eu_assets.csv
 !data/figaro_labor_values.csv
 !data/figaro_embodied_hours.csv
+!data/figaro_world_labor_values.csv
+!data/figaro_world_embodied_hours.csv
 
 # Saídas / gráficos
 *.png

@@ -25,9 +25,17 @@ Formato baseado em Keep a Changelog. Versionamento semântico.
   `T = lucro − s`, com as horas valorizadas à MELT do país onde são
   trabalhadas ou a uma MELT única para todo o sistema; a extração traz as
   duas, para o sistema da UE e para os domésticos.
-- Notebook 19, o trabalho incorporado na UE: valores-trabalho com as
-  cadeias de abastecimento da UE e transferências a MELTs nacionais e à
-  MELT da UE.
+- Notebook 19, o trabalho incorporado na UE e no mundo: valores-trabalho
+  com as cadeias de abastecimento da UE e do mundo e transferências a
+  MELTs nacionais, à MELT da UE e à MELT mundial.
+- `data/figaro_world_labor_values.csv` e
+  `data/figaro_world_embodied_hours.csv` (`data/build_figaro_world_labor_values.jl`):
+  o mesmo sobre o quadro completo do FIGARO, 50 áreas, 2010–2022, com o
+  emprego da base Trade in Employment da OCDE (em cache fora do
+  repositório; a API da OCDE pode exigir que o ficheiro seja guardado a
+  partir de um navegador) e as estimativas modeladas da OIT, e as horas
+  por pessoa da OIT. O código de leitura do FIGARO passa para
+  `data/figaro_common.jl`.
 - Documento de trabalho sobre o debate do tecno-feudalismo
   (`paper/technofeudalism/`). `technofeudalism.jl` corre todas as
   especificações do teste das transferências de valor (lucro líquido ou

@@ -73,7 +73,7 @@ the investment floor with market prices, the mobility of variable
 capital with TSSI-driven dynamics, and value transfers between sectors and
 industries and net investment with and without intangibles as a test of
 techno-feudalism, checked against labour values (also with the labour
-embodied across the EU's supply chains) and Sraffian prices of production.
+embodied across the EU's and the world's supply chains) and Sraffian prices of production.
 
 Three Pluto notebooks (`notebooks/pluto/`) explore accumulation, cycles
 and the wage-profit frontier interactively.

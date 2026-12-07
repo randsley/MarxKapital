@@ -97,7 +97,8 @@ run offline:
   of variable capital and accumulation at historical cost (TSSI), and value
   transfers between sectors and industries and net investment with and
   without intangibles as a test of techno-feudalism, checked against labour
-  values (with the labour embodied across the EU's supply chains) and
+  values (with the labour embodied across the EU's and the world's supply
+  chains) and
   Sraffian prices of production;
 - three interactive Pluto notebooks with sliders: the wage–profit frontier,
   accumulation with coupling and wage shocks, and accumulation cycles in

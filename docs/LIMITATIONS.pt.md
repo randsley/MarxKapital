@@ -1011,10 +1011,15 @@ nacionais, com estes limites:
   inputs importados, e os dos setores não mercantis, como custos de fora
   do sistema. Os valores-trabalho entre países
   (`international_labor_values`, `data/figaro_labor_values.csv`) contam o
-  trabalho incorporado nos inputs vindos de outros países da UE, mas os
-  inputs de fora da UE continuam a não incorporar trabalho: o Eurostat só
-  publica horas para os países da UE, pelo que a variante mundial exige
-  outra fonte de horas. As horas em falta em alguns ramos (Estónia,
+  trabalho incorporado nos inputs vindos de outros países da UE; a
+  variante mundial (`data/figaro_world_labor_values.csv`, 2010–2022) junta
+  o resto do quadro do FIGARO, com o emprego da base Trade in Employment
+  da OCDE para 18 países e das estimativas modeladas da OIT para os Balcãs
+  Ocidentais e o resto do mundo (o mundo menos todos os países do FIGARO).
+  Aí, as horas por pessoa são a média do país da OIT em todos os ramos, o
+  resto do mundo é um resíduo e a produção é avaliada a taxas de câmbio de
+  mercado, o que alarga as diferenças de valor acrescentado por hora que
+  uma MELT comum transforma em transferências. As horas em falta em alguns ramos (Estónia,
   Luxemburgo, Malta, químicos da Suécia) são imputadas a partir da produção.
   As transferências entre países (`international_transfers`) usam o valor
   acrescentado do próprio FIGARO: o lucro é bruto (o FIGARO não tem

@@ -96,7 +96,8 @@ correm offline:
   acumulação a custo histórico (TSSI), e as transferências de valor entre
   setores e ramos e o investimento líquido com e sem intangíveis como
   teste do tecnofeudalismo, verificado com valores-trabalho (com o
-  trabalho incorporado nas cadeias de abastecimento da UE) e preços de
+  trabalho incorporado nas cadeias de abastecimento da UE e do mundo) e
+  preços de
   produção sraffianos;
 - três notebooks Pluto interativos, com sliders: a fronteira
   salário-lucro, a acumulação com acoplamento e choques salariais, e os
