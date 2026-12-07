@@ -27,6 +27,8 @@ data/*.xlsx
 /output/
 !/paper/main.pdf
 !/paper/figures/*.pdf
+!/paper/technofeudalism/main.pdf
+!/paper/technofeudalism/figures/*.pdf
 
 # LaTeX (paper/)
 *.aux

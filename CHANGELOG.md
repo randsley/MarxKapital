@@ -9,6 +9,15 @@ Format based on Keep a Changelog. Semantic versioning.
 ## [Unreleased]
 
 ### Added
+- Working paper on the techno-feudalism debate (`paper/technofeudalism/`).
+  `technofeudalism.jl` runs every specification of the value-transfer test
+  (net or gross profit; capital `K`, `K + V` or tangible; the self-employed
+  excluded or imputed; finance in or out; primary or extended platform
+  group), the section-level test with and without Ireland, the investment
+  check and the subsystem and Sraffian benchmarks. It writes the macros of
+  `figures/technofeudalism_stats.tex`, the robustness and benchmark tables,
+  three figures and `results.csv` (every specification, with the vintage of
+  the extracts). `main.tex` reads every number from those macros.
 - `compute_value_transfers` and `check_value_transfers`
   (`src/value_transfers.jl`): per country, sector and year, surplus value
   produced (`s = μL − W`, with the New Interpretation's MELT

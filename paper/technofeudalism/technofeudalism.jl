@@ -1,0 +1,326 @@
+# ============================================================================
+# The techno-feudalism test (working paper in paper/technofeudalism/): every
+# specification of the value-transfer test, the investment check and the
+# richer benchmarks, run on the static extracts of data/, so that no number in
+# paper/technofeudalism/main.tex is typed by hand.
+#
+# Run with:  julia --project=. paper/technofeudalism/technofeudalism.jl
+# No network access. Reads data/eurostat_eu_sectors.csv, eurostat_eu_a64.csv,
+# ameco_eu27.csv, figaro_domestic.csv and eurostat_eu_assets.csv (the same as
+# notebooks 15–18). Writes, in paper/technofeudalism/figures/:
+#   technofeudalism_stats.tex  \newcommand macros for every number in the text
+#   table_robustness.tex       the specification grid
+#   fig*.pdf                   the figures
+# and paper/technofeudalism/results.csv, every specification's results in
+# tidy form with the vintage of each extract.
+# ============================================================================
+
+ENV["GKSwstype"] = "100"
+include(joinpath(@__DIR__, "..", "..", "src", "MarxKapital.jl"))
+using Printf
+
+const HERE = @__DIR__
+const FIG = joinpath(HERE, "figures")
+const DATA = joinpath(HERE, "..", "..", "data")
+mkpath(FIG)
+
+macros = Pair{String, String}[]
+fmt(x; d = 1) = isnan(x) ? "--" : d == 0 ? string(round(Int, x)) : @sprintf("%.*f", d, x)
+num(x; d = 1) = replace(fmt(x; d), "-" => "\\textminus{}")       # a minus sign in text
+words(n) = n == 0 ? "none" : string(n)
+record!(name, value) = (push!(macros, name => value); println("    \\$name = $value"))
+vintage(file) = (m = match(r"extracted\s*\n?>?\s*(\d{4}-\d{2}-\d{2})", read(joinpath(DATA, file), String));
+                 m === nothing ? (m2 = match(r"(\d{4}-\d{2}-\d{2})", read(joinpath(DATA, file), String));
+                                  m2 === nothing ? "unknown" : m2.captures[1]) : m.captures[1])
+
+eu     = CSV.read(joinpath(DATA, "eurostat_eu_sectors.csv"), DataFrame)
+a64    = CSV.read(joinpath(DATA, "eurostat_eu_a64.csv"), DataFrame)
+am     = CSV.read(joinpath(DATA, "ameco_eu27.csv"), DataFrame)
+io     = CSV.read(joinpath(DATA, "figaro_domestic.csv"), DataFrame)
+assets = CSV.read(joinpath(DATA, "eurostat_eu_assets.csv"), DataFrame)
+VINTAGE = Dict("sectors" => vintage("eurostat_eu_sectors_PROVENANCE.md"), "industries" => vintage("eurostat_eu_a64_PROVENANCE.md"),
+               "figaro" => vintage("figaro_domestic_PROVENANCE.md"), "assets" => vintage("eurostat_eu_assets_PROVENANCE.md"))
+println("data vintages: ", VINTAGE)
+
+const JIND = ["J58-J60", "J61", "J62_J63"]
+const MARKET = setdiff(sort(String.(unique(eu.section))), NON_MARKET_SECTIONS)
+const MK = sort(vcat(setdiff(MARKET, ["J"]), JIND))
+const RECENT = 2010:2030
+const GROUPS = ["primary" => ["J62_J63"], "extended" => ["J58-J60", "J62_J63"]]
+req = [:GVA, :compensation, :CFC, :capital_stock, :capital_IPP, :hours, :hours_employees]
+sp = split_sections(eu, a64; split = ["J" => JIND], require = req)
+GEOS = sort(collect(keys(sp.years)))
+record!("TFCountries", string(length(GEOS)))
+record!("TFCountryList", join(GEOS, ", "))
+record!("TFIndustries", string(length(MK)))
+
+"""Rent of the industries `secs` taken together in country `g` over `years`, % of capital."""
+function grk(P, g, secs, years)
+    d = P[(P.geo .== g) .& in.(P.section, Ref(secs)) .& in.(P.year, Ref(years)), :]
+    nrow(d) == 0 ? NaN : 100 * sum(d.rent) / sum(d.K)
+end
+slope(d, col) = (x = d.year .- mean(d.year); sum(x .* (d[!, col] .- mean(d[!, col]))) / sum(x .^ 2))
+
+"""The outcomes of one specification for the platform group `secs`."""
+function outcomes(V, secs)
+    geos = sort(unique(V.geo))
+    r = [grk(V, g, secs, RECENT) for g in geos]
+    # rank of the group's rent among the industries (the group counted as one)
+    others = setdiff(unique(V.section), secs)
+    ranks = [begin
+                 v = vcat(grk(V, g, secs, RECENT), [grk(V, g, [s], RECENT) for s in others])
+                 count(>(v[1]), v[2:end]) + 1
+             end for g in geos]
+    # pooled trend since 2010 of the group's yearly rent, country effects
+    Y = combine(groupby(V[in.(V.section, Ref(secs)) .& (V.year .>= first(RECENT)), :], [:geo, :year]),
+                [:rent, :K] => ((a, b) -> 100sum(a) / sum(b)) => :rk)
+    e = estimate_fe_ols(Y, Y.rk, Float64.(Y.year); effects = (:geo,))
+    rising = count(g -> slope(Y[Y.geo .== g, :], :rk) > 0, geos)
+    # persistence of the group's rows against the rest
+    W = copy(V); W.grp = [s in secs ? "platform" : "other" for s in W.section]
+    p = estimate_persistence_by_group(W, :rent_K, :grp)
+    d = persistence_difference(p, "platform", "other")
+    return (median = median(r), positive = count(>(0), r), n = length(geos), rank = median(ranks),
+            slope = e.β[1], slope_se = e.se_cluster[1], rising = rising,
+            rho = p.ρ[findfirst(==("platform"), p.groups)], drho = d.difference, drho_se = d.se)
+end
+
+# ----------------------------------------------------------------------------
+# 1. The specification grid on the industry panel
+# ----------------------------------------------------------------------------
+println("\n1. specification grid")
+grid = DataFrame(group = String[], profit = String[], capital = String[], self_employed = String[], finance = String[],
+                 median_rent_K = Float64[], positive = Int[], countries = Int[], median_rank = Float64[],
+                 slope = Float64[], slope_se = Float64[], rising = Int[], rho = Float64[], drho = Float64[],
+                 drho_se = Float64[])
+for pr in (:net, :gross), cap in (:K, :KV, :K_tangible), se in (:excluded, :imputed_hours), fin in ("in", "out")
+    secs = fin == "in" ? MK : setdiff(MK, ["K"])
+    V = compute_value_transfers(sp.data; sections = secs, profit = pr, capital = cap, self_employed = se)
+    for (gname, gsecs) in GROUPS
+        o = outcomes(V, gsecs)
+        push!(grid, (gname, string(pr), string(cap), string(se), fin, o.median, o.positive, o.n, o.rank, o.slope,
+                     o.slope_se, o.rising, o.rho, o.drho, o.drho_se))
+    end
+end
+base = grid[(grid.group .== "primary") .& (grid.profit .== "net") .& (grid.capital .== "K") .&
+            (grid.self_employed .== "excluded") .& (grid.finance .== "in"), :][1, :]
+record!("TFBaseRent", num(base.median_rent_K))
+record!("TFBasePositive", string(base.positive))
+record!("TFBaseRank", fmt(base.median_rank))
+record!("TFBaseSlope", num(base.slope; d = 2))
+record!("TFBaseSlopeSe", fmt(base.slope_se; d = 2))
+record!("TFBaseRising", string(base.rising))
+record!("TFBaseRho", fmt(base.rho; d = 2))
+record!("TFBaseDrho", num(base.drho; d = 2))
+record!("TFBaseDrhoSe", fmt(base.drho_se; d = 2))
+P = grid[grid.group .== "primary", :]
+record!("TFSpecs", string(nrow(P)))
+record!("TFRentMin", num(minimum(P.median_rent_K)))
+record!("TFRentMax", num(maximum(P.median_rent_K)))
+record!("TFSpecsPositiveMedian", string(count(>(0), P.median_rent_K)))
+record!("TFSlopeMax", num(maximum(P.slope); d = 2))
+record!("TFSpecsSlopeSig", words(count(P.slope .- 1.96 .* P.slope_se .> 0)))
+record!("TFDrhoLowerMax", num(maximum(P.drho .- 1.96 .* P.drho_se); d = 2))   # largest lower 95% bound
+record!("TFSpecsDrhoSig", words(count(P.drho .- 1.96 .* P.drho_se .> 0)))
+for (lab, cap, se) in [("Tangible", "K_tangible", "excluded"), ("Imputed", "K", "imputed_hours"),
+                        ("TangibleImputed", "K_tangible", "imputed_hours")]
+    r = P[(P.profit .== "net") .& (P.capital .== cap) .& (P.self_employed .== se) .& (P.finance .== "in"), :][1, :]
+    record!("TFRent$lab", num(r.median_rent_K))
+    record!("TFPositive$lab", string(r.positive))
+    record!("TFRank$lab", fmt(r.median_rank))
+    record!("TFSlope$lab", num(r.slope; d = 2))
+    record!("TFSlopeSe$lab", fmt(r.slope_se; d = 2))
+end
+e = grid[(grid.group .== "extended") .& (grid.profit .== "net") .& (grid.capital .== "K") .&
+         (grid.self_employed .== "excluded") .& (grid.finance .== "in"), :][1, :]
+record!("TFExtRent", num(e.median_rent_K))
+record!("TFExtPositive", string(e.positive))
+
+open(joinpath(FIG, "table_robustness.tex"), "w") do io
+    println(io, "% Generated by paper/technofeudalism/technofeudalism.jl — do not edit by hand.")
+    println(io, "\\begin{tabular}{llll rrr rr}")
+    println(io, "\\toprule")
+    println(io, "Profit & Capital & Self-employed & Finance & Rent & \$>0\$ & Rank & Trend (s.e.) & \$\\rho_{p}-\\rho_{o}\$ (s.e.) \\\\")
+    println(io, "\\midrule")
+    caplab = Dict("K" => "\$K\$", "KV" => "\$K+V\$", "K_tangible" => "tangible")
+    for r in eachrow(P)
+        @printf(io, "%s & %s & %s & %s & %s & %d/%d & %s & %s (%s) & %s (%s) \\\\\n", r.profit, caplab[r.capital],
+                r.self_employed == "excluded" ? "excluded" : "imputed", r.finance, num(r.median_rent_K), r.positive,
+                r.countries, fmt(r.median_rank), num(r.slope; d = 2), fmt(r.slope_se; d = 2), num(r.drho; d = 2),
+                fmt(r.drho_se; d = 2))
+    end
+    println(io, "\\bottomrule")
+    println(io, "\\end{tabular}")
+end
+
+# ----------------------------------------------------------------------------
+# 2. Labour counted two ways (the transfer T), at the baseline
+# ----------------------------------------------------------------------------
+println("\n2. transfer T under the two counts of labour")
+Vb = compute_value_transfers(sp.data; sections = MK)
+Vw = compute_value_transfers(sp.data; sections = MK, labor = :wage_weighted)
+tshare(V, g) = (d = V[(V.geo .== g) .& (V.section .== "J62_J63") .& (V.year .>= first(RECENT)), :]; sum(d.T) / sum(d.profit))
+th = [tshare(Vb, g) for g in GEOS]; tw = [tshare(Vw, g) for g in GEOS]
+record!("TFTHoursPositive", string(count(>(0), th)))
+record!("TFTWagePositive", string(count(>(0), tw)))
+record!("TFTHoursMedian", num(median(th); d = 2))
+record!("TFTWageMedian", num(median(tw); d = 2))
+c = check_value_transfers(Vb)
+record!("TFIdentityMax", @sprintf("%.0e", max(c.T, c.rent, c.split)))
+
+# ----------------------------------------------------------------------------
+# 3. Section level: Ireland in and out
+# ----------------------------------------------------------------------------
+println("\n3. section J, Ireland in and out")
+Vs = compute_value_transfers(eu; sections = MARKET)
+SG = sort(unique(Vs.geo))
+record!("TFSecCountries", string(length(SG)))
+for (lab, gs) in [("WithIE", SG), ("WithoutIE", setdiff(SG, ["IE"]))]
+    r = [grk(Vs, g, ["J"], RECENT) for g in gs]
+    record!("TFSecRent$lab", num(median(r)))
+    record!("TFSecPositive$lab", string(count(>(0), r)))
+    local Ys = Vs[(Vs.section .== "J") .& (Vs.year .>= first(RECENT)) .& in.(Vs.geo, Ref(gs)), :]
+    local es = estimate_fe_ols(Ys, Ys.rent_K, Float64.(Ys.year); effects = (:geo,))
+    record!("TFSecSlope$lab", num(es.β[1]; d = 2))
+    record!("TFSecSlopeSe$lab", fmt(es.se_cluster[1]; d = 2))
+end
+record!("TFSecRentIE", num(grk(Vs, "IE", ["J"], RECENT)))
+
+# ----------------------------------------------------------------------------
+# 4. Investment (H4)
+# ----------------------------------------------------------------------------
+println("\n4. investment")
+R = compute_net_investment_ratio(am)
+eu27 = R[R.country .== "European Union (27)", :]
+val(d, y) = 100 * d.ratio[findfirst(==(y), d.year)]
+record!("TFAmecoPre", num(mean([val(eu27, y) for y in 1995:2008])))
+record!("TFAmecoTrough", num(minimum(100 .* eu27.ratio)))
+record!("TFAmecoTroughYear", string(eu27.year[argmin(eu27.ratio)]))
+record!("TFAmecoLate", num(mean([val(eu27, y) for y in 2015:2023])))
+N = compute_net_investment(eu; sections = MARKET)
+A = net_investment_by_country(N)
+Y = 2000:2023
+bal = sort([g for g in unique(A.geo) if all(y -> any((A.geo .== g) .& (A.year .== y)), Y)])
+record!("TFInvCountries", string(length(bal)))
+share(a, b) = 100 * sum(a) / sum(b)
+E = combine(groupby(A[in.(A.geo, Ref(bal)) .& in.(A.year, Ref(Y)), :], :year),
+            [:net_investment, :NVA] => share => :total, [:net_investment_IPP, :NVA] => share => :IPP,
+            [:net_investment_tangible, :NVA] => share => :tangible, [:GFCF_IPP, :NVA] => share => :gross_IPP)
+for (lab, yrs) in [("Early", 2000:2007), ("Late", 2015:2023)], c in (:total, :IPP, :tangible, :gross_IPP)
+    record!("TFInv$(lab)$(replace(titlecase(string(c)), "_" => ""))", num(mean(E[in.(E.year, Ref(yrs)), c])))
+end
+d = dropmissing(N[in.(N.geo, Ref(bal)), :], :delta_IPP)
+record!("TFDeltaIPP", fmt(median(d.delta_IPP); d = 2))
+NJ = compute_net_investment(split_sections(eu, a64; split = ["J" => JIND], require = [:GVA, :CFC, :GFCF]).data; sections = JIND)
+for (lab, yrs) in [("Early", 2000:2007), ("Late", 2015:2023)]
+    D = dropmissing(NJ[in.(NJ.year, Ref(yrs)) .& (NJ.section .== "J62_J63"), :], [:net_investment, :NVA])
+    record!("TFInvIT$lab", num(share(D.net_investment, D.NVA)))
+end
+VI0 = compute_value_transfers(sp.data; sections = MK)
+NI0 = compute_net_investment(sp.data; sections = MK)
+X = innerjoin(combine(groupby(VI0[VI0.year .>= first(RECENT), :], [:geo, :section]), [:rent, :K] => ((r, k) -> 100sum(r) / sum(k)) => :rent_K),
+              combine(groupby(dropmissing(NI0[NI0.year .>= first(RECENT), :], [:net_investment, :NVA]), [:geo, :section]),
+                      [:net_investment, :NVA] => share => :ni), on = [:geo, :section])
+X.year .= first(RECENT)
+e = estimate_fe_ols(X, X.ni, X.rent_K; effects = (:geo,))
+record!("TFRentInvSlope", num(e.β[1]; d = 3))
+record!("TFRentInvSe", fmt(e.se_cluster[1]; d = 3))
+record!("TFRentInvN", string(nrow(X)))
+
+p1 = plot(E.year, E.total; lw = 3, color = :black, label = "net investment, all assets", ylabel = "% of net value added",
+          size = (700, 420), legend = :outertop, legendcolumns = 2, ylims = (-1, 8))
+plot!(p1, E.year, E.tangible; lw = 2, label = "of which tangible")
+plot!(p1, E.year, E.IPP; lw = 2, label = "of which intellectual property")
+plot!(p1, E.year, E.gross_IPP; lw = 2, ls = :dash, label = "gross investment in intellectual property")
+hline!(p1, [0]; color = :gray, lw = 0.5, label = "")
+savefig(p1, joinpath(FIG, "fig2_investment.pdf"))
+p2 = scatter(X.rent_K, X.ni; ms = 3, alpha = 0.5, label = "industry × country", xlabel = "rent, % of capital",
+             ylabel = "net investment, % of net value added", xlims = (-60, 110), ylims = (-40, 60), size = (700, 380))
+x = X[X.section .== "J62_J63", :]
+scatter!(p2, x.rent_K, x.ni; ms = 5, color = :red, label = "IT and information services")
+savefig(p2, joinpath(FIG, "fig3_rent_investment.pdf"))
+
+# ----------------------------------------------------------------------------
+# 5. Benchmarks: vertically integrated subsystems and prices of production
+# ----------------------------------------------------------------------------
+println("\n5. benchmarks")
+MKC = sort(vcat(setdiff(MARKET, ["C", "J"]), JIND, ["C20", "C_other"]))
+spc = split_sections(eu, a64; split = ["J" => JIND, "C" => ["C20", "C_other"]], require = req)
+Vc = compute_value_transfers(spc.data; sections = MKC)
+Vc = Vc[minimum(io.year) + 1 .<= Vc.year .<= maximum(io.year), :]
+vi = vertically_integrate(Vc, io)
+S = sraffian_transfers(Vc, io, capital_by_producer(spc.data, assets; sections = MKC))
+record!("TFBenchCountries", string(length(unique(Vc.geo))))
+record!("TFBenchFrom", string(minimum(Vc.year)))
+record!("TFBenchTo", string(maximum(Vc.year)))
+record!("TFBenchProblems", string(nrow(vi.problems) + nrow(S.problems)))
+rk(P, g, s; rent = :rent, K = :K) = (d = P[(P.geo .== g) .& (P.section .== s), :]; 100 * sum(d[!, rent]) / sum(d[!, K]))
+bg = sort(unique(Vc.geo))
+T = DataFrame(section = MKC)
+T.simple = [median([rk(Vc, g, s) for g in bg]) for s in MKC]
+T.subsystem = [median([rk(vi.data, g, s) for g in bg]) for s in MKC]
+T.sraffian = [median([rk(S.data, g, s; rent = :rent_S, K = :K_p) for g in bg]) for s in MKC]
+rnk(v) = invperm(sortperm(v; rev = true))
+record!("TFRankCorSub", fmt(cor(rnk(T.simple), rnk(T.subsystem)); d = 2))
+record!("TFRankCorSraffa", fmt(cor(rnk(T.simple), rnk(T.sraffian)); d = 2))
+j = T[T.section .== "J62_J63", :][1, :]
+record!("TFBenchSimple", num(j.simple)); record!("TFBenchSub", num(j.subsystem)); record!("TFBenchSraffa", num(j.sraffian))
+pj = median(S.data.p[(S.data.section .== "J62_J63")])
+record!("TFPriceIT", fmt(100 * (1 / pj - 1); d = 0))
+pk = median(S.data.p[(S.data.section .== "K")])
+record!("TFPriceFinance", fmt(100 * (1 / pk - 1); d = 0))
+rr = combine(groupby(S.data, [:geo, :year]), :r => first => :r, :rbar => first => :rbar)
+record!("TFUniformRate", fmt(100 * median(rr.r)))
+record!("TFAverageRate", fmt(100 * median(rr.rbar)))
+same = count(g -> sign(rk(Vc, g, "J62_J63")) == sign(rk(vi.data, g, "J62_J63")) ==
+                  sign(rk(S.data, g, "J62_J63"; rent = :rent_S, K = :K_p)), bg)
+record!("TFBenchSameSign", string(same))
+open(joinpath(FIG, "table_benchmarks.tex"), "w") do io
+    println(io, "% Generated by paper/technofeudalism/technofeudalism.jl — do not edit by hand.")
+    println(io, "\\begin{tabular}{lrrr}\n\\toprule\nIndustry & Simple & Subsystem & Sraffian \\\\\n\\midrule")
+    for r in eachrow(sort(T, :simple; rev = true))
+        @printf(io, "%s & %s & %s & %s \\\\\n", replace(r.section, "_" => "\\_"), num(r.simple), num(r.subsystem), num(r.sraffian))
+    end
+    println(io, "\\bottomrule\n\\end{tabular}")
+end
+
+# claims of the text: telecoms, IT services' intangible share, the year of the peak
+tel = [grk(Vb, g, ["J61"], RECENT) for g in GEOS]
+record!("TFTelecomNegative", string(count(<(0), tel)))
+ipp = [begin
+           d = sp.data[(sp.data.geo .== g) .& (sp.data.section .== "J62_J63") .& (sp.data.year .>= first(RECENT)), :]
+           100 * sum(d.capital_IPP) / sum(d.capital_stock)
+       end for g in GEOS]
+record!("TFITIPPMin", fmt(minimum(ipp); d = 0))
+record!("TFITIPPMax", fmt(maximum(ipp); d = 0))
+yr = combine(groupby(Vb[Vb.section .== "J62_J63", :], :year), :rent_K => median => :m, :geo => length => :n)
+for (lab, yrs) in [("Nineties", 1996:1999), ("PreCrisis", 2005:2007), ("Recent", 2018:2021)]
+    local q = yr[in.(yr.year, Ref(yrs)), :]
+    record!("TFRent$lab", num(mean(q.m)))
+    record!("TFRent$(lab)Countries", string(minimum(q.n)))
+end
+
+# figure 1: J62_J63's rent over time in the large economies
+p0 = plot(ylabel = "rent, % of capital", size = (700, 380), legend = :topright)
+for g in intersect(["DE", "FR", "IT", "ES", "NL", "AT", "SE", "PT"], GEOS)
+    local dg = sort(Vb[(Vb.geo .== g) .& (Vb.section .== "J62_J63") .& (Vb.year .>= 1996), :], :year)
+    plot!(p0, dg.year, dg.rent_K; lw = 2, label = g)
+end
+hline!(p0, [0]; color = :black, lw = 0.5, label = "")
+savefig(p0, joinpath(FIG, "fig1_rent_it.pdf"))
+
+# ----------------------------------------------------------------------------
+# outputs
+# ----------------------------------------------------------------------------
+for (k, v) in sort(collect(VINTAGE))
+    record!("TFVintage$(titlecase(k))", v)
+end
+open(joinpath(FIG, "technofeudalism_stats.tex"), "w") do io
+    println(io, "% Generated by paper/technofeudalism/technofeudalism.jl — do not edit by hand.")
+    for (name, v) in macros
+        println(io, "\\newcommand{\\$name}{$v}")
+    end
+end
+grid.vintage_sectors .= VINTAGE["sectors"]; grid.vintage_a64 .= VINTAGE["industries"]
+CSV.write(joinpath(HERE, "results.csv"), grid)
+println("\nwrote ", length(macros), " macros, the robustness table, 3 figures and results.csv")
