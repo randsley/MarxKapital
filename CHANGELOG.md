@@ -8,6 +8,8 @@ Format based on Keep a Changelog. Semantic versioning.
 
 ## [1.3.0] — 2026-12-07
 
+DOI of this version (Zenodo): [10.5281/zenodo.24985241](https://doi.org/10.5281/zenodo.24985241). To cite all versions, use the concept DOI above.
+
 ### Added
 - `international_labor_values` (`src/value_transfers.jl`): labour values of
   an inter-country input-output system, `λ(I − A) = l`, with the hours of
@@ -173,6 +175,8 @@ Format based on Keep a Changelog. Semantic versioning.
   stopped at version 0.6.0; the history is in this changelog.
 
 ## [1.2.0] — 2026-11-13
+
+DOI of this version (Zenodo): [10.5281/zenodo.24182164](https://doi.org/10.5281/zenodo.24182164). To cite all versions, use the concept DOI above.
 
 ### Added
 - `capital_goods` and `benchmark_output` in `simulate_Ndept(_custom)`
