@@ -404,7 +404,7 @@ function lyapunov_exponents(p, parameter, θ, X0; k = 3, T_transient = 3000.0, T
         d = diag(F.R)
         total_sum .+= log.(abs.(d))
         integ.u[n+1:end] = vec(Matrix(F.Q) .* sign.(d)')
-        u_modified!(integ, true)
+        derivative_discontinuity!(integ, true)
         i == steps ÷ 2 && (λ_mid .= total_sum ./ (i * Δ))
     end
     zf = integ.u[1:n]
